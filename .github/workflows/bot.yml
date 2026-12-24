@@ -23,7 +23,7 @@ jobs:
           python-version: '3.12'
 
       - name: Install yt-dlp
-        run: pip install --quiet yt-dlp
+        run: pip install --quiet yt-dlp faster-whisper
 
       - name: Keep state committed
         run: |
