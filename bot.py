@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """بوت ميزان يومك على تليجرام - يعمل على ويندوز أو لينكس، من غير أي مكتبات خارجية."""
-import json, os, re, sys, time, sqlite3, threading, urllib.request, urllib.parse, datetime, traceback, html as htmllib
+import json, os, re, sys, time, sqlite3, threading, urllib.request, urllib.parse, datetime, traceback, html as htmllib, subprocess
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(BASE, 'data')
@@ -544,6 +544,25 @@ def instagram_title(url):
     return '', ''
 
 
+def ytdlp_meta(url):
+    """يجرّب يستخرج العنوان من الموقع بـ yt-dlp (لو متاح)."""
+    try:
+        r = subprocess.run(['yt-dlp', '--skip-download', '--no-warnings', '--no-playlist',
+                            '--dump-single-json', '--socket-timeout', '20', url],
+                           capture_output=True, text=True, timeout=60)
+        if r.returncode != 0:
+            return None
+        d = json.loads(r.stdout)
+        title = (d.get('title') or d.get('fulltitle') or '').strip()
+        if not title:
+            desc = (d.get('description') or '').strip().split('\n')[0][:120]
+            title = desc
+        up = d.get('uploader') or d.get('channel') or d.get('uploader_id') or ''
+        return {'title': title, 'uploader': up} if title else None
+    except Exception:
+        return None
+
+
 def handle_link(chat_id, text):
     """أي لينك → الحلقة الكاملة لنفس الدرس."""
     url = text.strip()
@@ -578,9 +597,14 @@ def handle_link(chat_id, text):
         if not title:
             title = page_title(url)
         if _generic(title):
-            send(chat_id, 'لينك %s ده مش قادر أقراه (بيحتاج تسجيل دخول أو الفيديو مش عام).\nابعتلي اسم الدرس أو اسم الشيخ وأنا أدوّرلك على الحلقة الكاملة.' % _platform(url),
-                 kb([[btn('🔊 الدروس والخُطب', 'l:list')], [btn('🏠 القائمة', 'menu')]]))
-            return
+            meta = ytdlp_meta(url)
+            if meta and not _generic(meta['title']):
+                title = meta['title']
+                channel = meta.get('uploader', '')
+            else:
+                send(chat_id, 'لينك %s ده مش قادر أقراه (بيحتاج تسجيل دخول أو الفيديو مش عام).\nابعتلي اسم الدرس أو اسم الشيخ وأنا أدوّرلك على الحلقة الكاملة.' % _platform(url),
+                     kb([[btn('🔊 الدروس والخُطب', 'l:list')], [btn('🏠 القائمة', 'menu')]]))
+                return
         send(chat_id, '⏳ بدوّر على الحلقة الكاملة...')
 
     res, alts = find_full_episode(chat_id, title, channel, own_dur, own_id)
