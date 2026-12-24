@@ -1309,45 +1309,50 @@ def surah_list(ridx, page=0):
 
 # ---------------------------------------------------------------- lessons
 def fq_playlists(sid):
-    """سلاسل الشيخ من فقيه (مع كاش)."""
-    key = 'fqp:%d' % sid
+    """كل سلاسل الشيخ من فقيه (مع كاش)."""
+    key = 'fqp2:%d' % sid
     v = cache_get(key)
     if v is not None:
         return v
     out = []
     page = 1
-    while page <= 8:
-        try:
-            d = fq_get('/playlists?speaker_id=%d&per_page=100&page=%d' % (sid, page))
-        except Exception:
+    total = 1
+    while page <= total and page <= 30:
+        d = fq_get('/playlists?speaker_id=%d&per_page=100&page=%d' % (sid, page))
+        if not d:
             break
         for it in d.get('data') or []:
-            n = it.get('media_count') or it.get('media_count_total') or it.get('media_count_label') or 0
+            n = it.get('media_count') or it.get('media_count_total') or 0
             try:
                 n = int(n)
             except Exception:
                 n = 0
             out.append({'id': it['id'], 'title': it.get('title') or '', 'n': n})
         pg = d.get('pagination') or {}
+        try:
+            total = int(pg.get('total_pages') or 1)
+        except Exception:
+            total = 1
         if not pg.get('next_page'):
             break
-        page = pg['next_page']
-    cache_set(key, out)
+        page = int(pg['next_page'])
+    if out:
+        cache_set(key, out)
     return out
 
 
 def fq_media(pid):
     """حلقات السلسلة من فقيه: اسم + لينك صوت شغال (مع كاش)."""
-    key = 'fqm:%d' % pid
+    key = 'fqm2:%d' % pid
     v = cache_get(key)
     if v is not None:
         return v
     out = []
     page = 1
-    while page <= 12:
-        try:
-            d = fq_get('/media?playlist_id=%d&per_page=100&page=%d' % (pid, page))
-        except Exception:
+    total = 1
+    while page <= total and page <= 30:
+        d = fq_get('/media?playlist_id=%d&per_page=100&page=%d' % (pid, page))
+        if not d:
             break
         for it in d.get('data') or []:
             u = it.get('audio_url')
@@ -1355,10 +1360,15 @@ def fq_media(pid):
                 continue
             out.append({'t': it.get('title') or '', 'u': u, 'd': it.get('duration') or 0})
         pg = d.get('pagination') or {}
+        try:
+            total = int(pg.get('total_pages') or 1)
+        except Exception:
+            total = 1
         if not pg.get('next_page'):
             break
-        page = pg['next_page']
-    cache_set(key, out)
+        page = int(pg['next_page'])
+    if out:
+        cache_set(key, out)
     return out
 
 
@@ -1413,7 +1423,7 @@ def series_list(si, page=0):
     if name in FQ_BY_NAME:
         items = fq_playlists(FQ_BY_NAME[name]['id'])
         if items:
-            per = 6
+            per = 8
             chunk = items[page * per:(page + 1) * per]
             rows = []
             for x in chunk:
