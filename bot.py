@@ -1338,8 +1338,38 @@ def books_list(page=0):
     if (page + 1) * per < len(BOOKS):
         nav.append(btn('➡️', 'bk:l:%d' % (page + 1)))
     rows.append(nav)
+    rows.append([btn('🔍 ابحث عن كتاب', 'bk:s')])
     rows.append([btn('🏠 القائمة', 'menu')])
     return '📚 المكتبة\nعدد الكتب: %s — اختار الكتاب:' % _ar_num(len(BOOKS)), kb(rows)
+
+
+def books_search(chat_id, q):
+    qq = _ar_norm(q)
+    if not qq:
+        send(chat_id, 'اكتب حاجة أدور عليها.', back_menu())
+        return
+    scored = []
+    for i, b in enumerate(BOOKS):
+        t = _ar_norm(_book_title(b.get('t')))
+        if not t:
+            continue
+        if qq in t:
+            scored.append((100 - len(t) // 40, i))
+        else:
+            qt = set(qq.split())
+            if qt and qt <= set(t.split()):
+                scored.append((70, i))
+    scored.sort(reverse=True)
+    hits = scored[:8]
+    if not hits:
+        send(chat_id, 'ملقتش كتاب بالاسم «%s».\nجرّب كلمة من اسم الكتاب، أو اتفرج على القائمة.' % q,
+             kb([[btn('📚 كل الكتب', 'bk:l:0')], [btn('🏠 القائمة', 'menu')]]))
+        return
+    rows = [[btn('%s (%s م.ب)' % (_book_title(BOOKS[i].get('t'))[:38],
+                                  _ar_num(int(round(BOOKS[i].get('mb') or 0)))), 'bk:o:%d' % i)]
+            for sc, i in hits]
+    rows.append([btn('📚 كل الكتب', 'bk:l:0'), btn('🏠 القائمة', 'menu')])
+    send(chat_id, '🔍 «%s» — %s نتيجة:' % (q, _ar_num(len(hits))), kb(rows))
 
 
 def book_send(chat_id, idx):
@@ -1780,6 +1810,9 @@ def handle_text(chat_id, text, name=''):
     if st and st[0] == 'await_sheikh':
         search_sheikh(chat_id, t)
         return
+    if st and st[0] == 'await_book':
+        books_search(chat_id, t)
+        return
     if 'نفع' in t:
         send(chat_id, '🤖 بوت نفع — بوت خارجي بيلاقي الدرس الكامل من أي مقطع.\n'
                       'اضغط الزرار وابعتله لينك المقطع وهو هيرجّعلك الدرس.',
@@ -1965,6 +1998,9 @@ def handle_callback(cb):
             edit(chat_id, msg_id, txt, k)
         elif p[1] == 'o':
             book_send(chat_id, int(p[2]))
+        elif p[1] == 's':
+            state_set(chat_id, ['await_book'])
+            edit(chat_id, msg_id, '🔍 اكتب اسم الكتاب (مثلاً: تفسير القرطبي):', back_menu())
         return
     if data.startswith('v:'):
         si = int(data.split(':')[1])
