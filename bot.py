@@ -692,6 +692,22 @@ def ytdlp_meta(url):
                 if variant and variant in title:
                     title = title.replace(variant, ' ')
         title = re.sub(r'\s*[|\-–]\s*$', '', re.sub(r'\s+', ' ', title)).strip(' |-–')
+        # عنوان فاضي أو كلام دعائي/إعلاني → نجيب نص الدرس من الوصف
+        JUNK = ('تم إنشاء هذه الفيديوهات', 'صفحة محبين', 'غير رسمية', 'قناته الرسمية', 'تابعونا',
+                'اشترك', 'مشاهدة', 'تفاعل', 'views', 'reactions')
+        if any(j in title for j in JUNK) or len(_words(title)) < 2:
+            body = re.sub(r'https?://\S+', ' ', full_desc)
+            body = re.sub(r'#\S+', ' ', body)
+            body = re.sub(r'[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF]', ' ', body)
+            for j in JUNK:
+                body = body.replace(j, ' ')
+            body = re.sub(r'\s+', ' ', body).strip()
+            if 'الشيخ' in body:
+                body = body[body.index('الشيخ'):]
+            for sent in re.split(r'[\.\!\?\n\u061F]', body):
+                if len(_words(sent)) >= 3:
+                    title = sent.strip()[:80]
+                    break
         return {'title': title, 'uploader': up, 'desc': full_desc, 'dur': dur} if title else None
     except Exception:
         return None
@@ -750,18 +766,38 @@ def send_video(chat_id, url, caption, kb=None):
     return bool(r.get('ok'))
 
 
+def _start_secs(url):
+    """وقت البداية لو اللينك فيه t= أو start=."""
+    m = re.search(r'[?&#](?:t|start)=([0-9hms]+)', url or '')
+    if not m:
+        return 0
+    v = m.group(1)
+    if v.isdigit():
+        return int(v)
+    total = 0
+    for n, u in re.findall(r'(\d+)([hms])', v):
+        total += int(n) * {'h': 3600, 'm': 60, 's': 1}[u]
+    return total
+
+
 def handle_link(chat_id, text):
-    """أي لينك → الحلقة الكاملة لنفس الدرس، والفيديو جوه تليجرام لو ينفع."""
+    """أي لينك → نقراه ونبعت نفس الفيديو: ملف جوه تليجرام لو ينفع، أو اللينك بنفس اللحظة."""
     url = text.strip()
     low = url.lower()
     is_yt = 'youtu' in low
-    title, channel, own_dur, own_id, desc = '', '', 0, None, ''
+    start_sec = _start_secs(url)
+    title = channel = desc = ''
+    dur = 0
+    own_id = None
+    kb_main = kb([[btn('🔊 الدروس والخُطب', 'l:list')], [btn('🏠 القائمة', 'menu')]])
+    send(chat_id, '⏳ بقرأ اللينك...')
 
     if is_yt:
         vid, _plid = yt_ids(url)
         if not vid:
             send(chat_id, 'مش قادر أفهم اللينك ده. تأكد إنه لينك فيديو صحيح.')
             return
+        own_id = vid
         info = yt_info(vid)
         if not info:
             send(chat_id, 'مقدرتش أقرأ الفيديو ده — يمكن محذوف أو خاص.\nجرّب تبعتلي لينك تاني.',
@@ -769,112 +805,59 @@ def handle_link(chat_id, text):
             return
         title = _clean_title(info.get('title', ''))
         channel = info.get('author_name', '')
-        own_id = vid
-        own_dur = yt_duration(vid)
-        if not own_dur:
-            # صفحة الفيديو بترجع من غير الطول أحيانًا — نجيبها من نتايج البحث بنفس الـid
-            for _r in yt_search(_clean_title(info.get('title', '')), 10):
+        dur = yt_duration(vid)
+        if not dur:
+            for _r in yt_search(title, 10):
                 if _r['id'] == vid:
-                    own_dur = _secs(_r['dur'])
+                    dur = _secs(_r['dur'])
                     break
-        send(chat_id, '⏳ بدوّر على الحلقة الكاملة...')
     else:
-        send(chat_id, '⏳ بقرأ اللينك...')
-        if 'tiktok.com' in low:
-            title, channel = tiktok_title(url)
-        elif 'instagram.com' in low:
-            title, channel = instagram_title(url)
-        elif 'facebook.com' in low or 'fb.watch' in low:
-            title, channel = fb_title(url)
-            title = _clean_title(title)
-        if not title:
-            title = page_title(url)
-        if _generic(title):
-            meta = ytdlp_meta(url)
-            if meta and not _generic_meta(meta['title']):
-                title = meta['title']
-                channel = meta.get('uploader', '')
-                desc = meta.get('desc', '')
-                own_dur = meta.get('dur', 0)
+        meta = ytdlp_meta(url)
+        if meta:
+            title = meta['title']
+            channel = meta.get('uploader', '')
+            desc = meta.get('desc', '')
+            dur = meta.get('dur', 0)
+        if not title or _generic_meta(title):
+            if 'tiktok.com' in low:
+                title, channel = tiktok_title(url)
+            elif 'instagram.com' in low:
+                title, channel = instagram_title(url)
+            elif 'facebook.com' in low or 'fb.watch' in low:
+                t2, c2 = fb_title(url)
+                title = _clean_title(t2)
+                channel = channel or c2
             else:
-                send(chat_id, 'لينك %s ده مش قادر أقراه (بيحتاج تسجيل دخول أو الفيديو مش عام).\nابعتلي اسم الدرس أو اسم الشيخ وأنا أدوّرلك على الحلقة الكاملة.' % _platform(url),
-                     kb([[btn('🔊 الدروس والخُطب', 'l:list')], [btn('🏠 القائمة', 'menu')]]))
-                return
-        send(chat_id, '⏳ بدوّر على الحلقة الكاملة...')
+                title = page_title(url)
+        if not title or _generic_meta(title):
+            send(chat_id, 'لينك %s ده مش قادر أقراه (بيحتاج تسجيل دخول أو الفيديو مش عام).\nابعتلي اسم الدرس أو اسم الشيخ وأنا أدوّرلك عليه.' % _platform(url),
+                 kb_main)
+            return
 
-    res, alts, guess = find_full_episode(chat_id, title, channel, own_dur, own_id, desc)
-    head = '🎬 الدرس: %s' % title[:90]
+    head = '🎬 %s' % title[:120]
     if channel:
         head += '\nالقناة: %s' % channel
-    kb_main = kb([[btn('🔊 الدروس والخُطب', 'l:list')], [btn('🏠 القائمة', 'menu')]])
-    own_url = ('https://youtu.be/%s' % own_id) if own_id else url
+    if dur:
+        head += '\nالطول: %s' % _fmt(dur)
+    if dur >= 1200:
+        head += '\nده الدرس كامل.'
+    if start_sec:
+        head += '\nالمقطع بيبدأ من %s' % _fmt(start_sec)
 
-    def guess_lines():
-        if not guess:
-            return []
-        return ['', 'أطول فيديو من قناة الشيخ على نفس الموضوع (مش مؤكد إنه نفس الدرس):',
-                '• %s (%s)\nhttps://youtu.be/%s' % (guess['title'][:60], guess['dur'], guess['id'])]
-
-    def near_lines():
-        out = ['', 'فيديوهات قريبة (ممكن تكون درس تاني أو أقصر من كده — مش الحلقة الكاملة):']
-        for a in alts[:3]:
-            out.append('• %s (%s)\nhttps://youtu.be/%s' % (a['title'][:55], a['dur'], a['id']))
-        return out
-
-    # 1) مفيش نفس الدرس
-    if res is None:
-        sent = False
-        if not own_id:
-            sent = send_video(chat_id, url,
-                              head + '\n\nملقتش نسخة كاملة لنفس الدرس — ده المقطع اللي بعتّه زي ما هو.\n' + url)
-        lines = [head, '']
-        if own_id:
-            lines += ['ملقتش نسخة تانية أطول لنفس الدرس. ده الفيديو اللي بعتّه:', own_url]
-        elif not sent:
-            lines += ['ملقتش نسخة كاملة لنفس الدرس — مش هبعتلك فيديو تاني وأقولك هو.',
-                      'ده اللينك اللي بعتّه زي ما هو:\n' + url]
-        if alts:
-            lines += near_lines()
-        elif not sent:
-            lines.append('\nلو تعرف اسم الدرس أو السلسلة ابعتهولي وأنا أدوّرلك.')
-        lines += guess_lines()
-        if sent:
-            tail = near_lines()[1:] + guess_lines()[1:]
-            if tail:
-                send(chat_id, '\n'.join(tail), kb_main)
-        else:
-            send(chat_id, '\n'.join(lines), kb_main)
+    if is_yt:
+        link = 'https://youtu.be/%s' % own_id
+        if start_sec:
+            link += '?t=%d' % start_sec
+        lines = [head, '', 'نفس الفيديو:', link,
+                 '', '(يوتيوب مش بيسمح للسيرفر ينزّل الفيديو، فاللينك هو اللي بيوصلك%s.)' % (
+                     ' ويفتح من نفس اللحظة' if start_sec else '')]
+        send(chat_id, '\n'.join(lines), kb_main)
         return
 
-    # 2) اللي بعتّه هو الحلقة الكاملة
-    if res.get('already'):
-        cap = head + '\n\nده الفيديو اللي بعتّه — وهو الحلقة الكاملة بالفعل%s.' % (
-            (' (%s)' % _fmt(own_dur)) if own_dur else '')
-        if own_id:
-            cap += '\n' + own_url
-        if send_video(chat_id, own_url, cap, kb([[btn('🏠 القائمة', 'menu')]])):
-            return
-        lines = [head, '', 'الفيديو اللي بعتّه هو الحلقة الكاملة بالفعل%s.' % (
-            (' (%s)' % _fmt(own_dur)) if own_dur else ''), own_url]
-        if alts:
-            lines += near_lines()
-        send(chat_id, '\n'.join(lines), kb([[btn('🏠 القائمة', 'menu')]]))
+    if send_video(chat_id, url, head, kb_main):
         return
-
-    # 3) لقينا نفس الدرس
-    c = res['c']
-    vurl = 'https://youtu.be/%s' % c['id']
-    cap = head + '\n\nالحلقة الكاملة لنفس الدرس (%s):\n%s\n— %s' % (c['dur'], vurl, c['title'][:80])
-    if send_video(chat_id, vurl, cap, kb_main):
-        return
-    lines = [head, '',
-             'الحلقة الكاملة لنفس الدرس (%s):' % c['dur'],
-             vurl,
-             '— %s' % c['title'][:80],
-             '',
-             '(يوتيوب مش بيسمح للسيرفر ينزّل الفيديو، فبعتلك اللينك.)']
-    if alts:
-        lines += near_lines()
+    lines = [head, '', 'مقدرتش أرفع الفيديو جوه تليجرام (حجمه أكبر من الحد أو الموقع رافض التحميل).',
+             'ده اللينك:', url]
     send(chat_id, '\n'.join(lines), kb_main)
 
 
