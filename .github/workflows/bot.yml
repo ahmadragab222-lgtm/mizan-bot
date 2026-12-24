@@ -10,12 +10,16 @@ concurrency:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   run:
     runs-on: ubuntu-latest
     timeout-minutes: 355
     steps:
+      - name: note start time
+        run: date +%s > /tmp/mizan_start
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
@@ -53,3 +57,31 @@ jobs:
           git commit -m "state $(date -u +%FT%TZ)" || true
           git pull --rebase --autostash || true
           git push || true
+
+      - name: chain next run
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          started=$(cat /tmp/mizan_start 2>/dev/null || echo 0)
+          now=$(date +%s)
+          elapsed=$((now - started))
+          echo "elapsed=$elapsed"
+          if [ "$elapsed" -lt 1800 ]; then
+            echo "short run - not chaining"
+            exit 0
+          fi
+          python3 - <<'EOF'
+          import json, os, urllib.request
+          token = os.environ['GH_TOKEN']; repo = os.environ['REPO']
+          req = urllib.request.Request(
+              'https://api.github.com/repos/%s/actions/workflows/bot.yml/dispatches' % repo,
+              data=json.dumps({'ref': 'main'}).encode(), method='POST',
+              headers={'Authorization': 'Bearer ' + token,
+                       'Accept': 'application/vnd.github+json',
+                       'Content-Type': 'application/json',
+                       'User-Agent': 'mizan-chain'})
+          with urllib.request.urlopen(req, timeout=30) as r:
+              print('chained', r.status)
+          EOF
