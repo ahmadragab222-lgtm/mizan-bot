@@ -598,6 +598,15 @@ def find_full_episode(chat_id, title, channel, own_dur, own_id=None, desc=''):
         return {'already': True, 'c': None}, alts
     if own_dur and best['dur'] and own_dur >= best['dur'] * 0.85:
         return {'already': True, 'c': None}, alts
+    # قاعدة الطول: «الحلقة الكاملة» لازم تكون أطول بكتير من مقطعه (٥ دقايق على الأقل و٣ أضعاف)
+    if own_dur:
+        need = max(300, own_dur * 3)
+        strong = [x for x in scored if x['dur'] >= need]
+        if not strong:
+            short = sorted(scored, key=lambda x: x['dur'], reverse=True)[:3]
+            return None, [x['c'] for x in short]
+        best = strong[0]
+        alts = [x['c'] for x in strong[1:4]]
     return {'already': False, 'c': best['c'], 'dur': best['dur'], 'sim': best['sim']}, alts
 
 
@@ -745,7 +754,7 @@ def handle_link(chat_id, text):
     own_url = ('https://youtu.be/%s' % own_id) if own_id else url
 
     def near_lines():
-        out = ['', 'فيديوهات تانية لنفس الشيخ (ممكن تكون درس تاني — مش متأكد):']
+        out = ['', 'فيديوهات قريبة (ممكن تكون درس تاني أو أقصر من كده — مش الحلقة الكاملة):']
         for a in alts[:3]:
             out.append('• %s (%s)\nhttps://youtu.be/%s' % (a['title'][:55], a['dur'], a['id']))
         return out
