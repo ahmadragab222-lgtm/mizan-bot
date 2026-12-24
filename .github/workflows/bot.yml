@@ -1,8 +1,7 @@
 name: mizan-bot
-
 on:
   schedule:
-    - cron: '0 */4 * * *'
+    - cron: '0 * * * *'
   workflow_dispatch:
 
 concurrency:
@@ -26,6 +25,19 @@ jobs:
       - name: Install yt-dlp
         run: pip install --quiet yt-dlp
 
+      - name: Keep state committed
+        run: |
+          git config user.name "mizan-bot"
+          git config user.email "mizan-bot@users.noreply.github.com"
+          ( while true; do
+              sleep 120
+              git add -f debug.log mizan.db 2>/dev/null
+              git commit -q -m "state $(date -u +%FT%TZ)" 2>/dev/null
+              git pull --rebase --autostash -q 2>/dev/null
+              git push -q 2>/dev/null
+            done ) &
+          echo background-commit-started
+
       - name: Run bot
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
@@ -37,7 +49,7 @@ jobs:
         run: |
           git config user.name "mizan-bot"
           git config user.email "mizan-bot@users.noreply.github.com"
-          git add -A mizan.db || true
+          git add -A mizan.db debug.log || true
           git commit -m "state $(date -u +%FT%TZ)" || true
           git pull --rebase --autostash || true
           git push || true
