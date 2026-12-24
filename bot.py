@@ -1184,7 +1184,7 @@ MAIN_MENU = {'keyboard': [
     [{'text': '😴 أذكار النوم'}, {'text': '📿 التسبيح'}],
     [{'text': '📋 ورد اليوم'}, {'text': '⏰ التذكيرات'}],
     [{'text': '🎬 فيديو'}, {'text': '📚 الكتب'}],
-    [{'text': 'ℹ️ مساعدة'}],
+    [{'text': '🤖 بوت نفع'}, {'text': 'ℹ️ مساعدة'}],
 ], 'resize_keyboard': True}
 
 
@@ -1779,6 +1779,12 @@ def handle_text(chat_id, text, name=''):
         return
     if st and st[0] == 'await_sheikh':
         search_sheikh(chat_id, t)
+        return
+    if 'نفع' in t:
+        send(chat_id, '🤖 بوت نفع — بوت خارجي بيلاقي الدرس الكامل من أي مقطع.\n'
+                      'اضغط الزرار وابعتله لينك المقطع وهو هيرجّعلك الدرس.',
+             kb([[{'text': 'افتح بوت نفع', 'url': 'https://t.me/NafaaMuslimsBot'}],
+                 [btn('🏠 القائمة', 'menu')]]))
         return
     if t in ('📚 الكتب', 'الكتب', 'المكتبة', 'كتب'):
         txt, k = books_list(0)
