@@ -42,6 +42,15 @@ TASBIH_GOAL = 5000
 
 
 # ---------------------------------------------------------------- token
+def dlog(msg):
+    """سجل بسيط يتقرأ من الريبو عشان نعرف البوت شاف إيه."""
+    try:
+        with open(os.path.join(BASE, 'debug.log'), 'a', encoding='utf-8') as f:
+            f.write('%s %s\n' % (datetime.datetime.now().strftime('%H:%M:%S'), msg))
+    except Exception:
+        pass
+
+
 def read_token():
     t = os.environ.get('TELEGRAM_BOT_TOKEN', '').strip()
     if t:
@@ -112,6 +121,7 @@ def api(method, files=None, timeout=70, **params):
             desc = err.get('description') or ''
             if 'message is not modified' not in desc and 'query is too old' not in desc:
                 print('[api error]', method, desc)
+                dlog('api error %s %s' % (method, desc))
             return {'ok': False, 'description': desc}
         except Exception as e:
             if attempt < 2:
@@ -790,6 +800,7 @@ def handle_link(chat_id, text):
     dur = 0
     own_id = None
     kb_main = kb([[btn('🔊 الدروس والخُطب', 'l:list')], [btn('🏠 القائمة', 'menu')]])
+    dlog('link %s' % url)
     send(chat_id, '⏳ بقرأ اللينك...')
 
     if is_yt:
@@ -854,6 +865,7 @@ def handle_link(chat_id, text):
         send(chat_id, '\n'.join(lines), kb_main)
         return
 
+    dlog('meta title=%r dur=%s' % (title[:50], dur))
     if send_video(chat_id, url, head, kb_main):
         if start_sec:
             link = url if re.search(r'[?&#](?:t|start)=', url) else '%s%st=%d' % (
@@ -1521,6 +1533,7 @@ def main():
                         c.commit()
                         c.close()
                         if 'text' in m:
+                            dlog('msg %s %r' % (ch, m['text'][:80]))
                             handle_text(ch, m['text'], name)
                     elif 'callback_query' in u:
                         handle_callback(u['callback_query'])
