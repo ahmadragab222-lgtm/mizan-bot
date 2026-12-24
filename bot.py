@@ -1536,8 +1536,15 @@ def main():
                         c.commit()
                         c.close()
                         if 'text' in m:
-                            dlog('msg %s %r' % (ch, m['text'][:80]))
+                            dlog('msg %s text %r' % (ch, m['text'][:80]))
                             handle_text(ch, m['text'], name)
+                        else:
+                            kinds = [k for k in ('photo', 'video', 'voice', 'audio', 'document',
+                                                 'sticker', 'animation', 'video_note', 'location',
+                                                 'contact', 'poll') if k in m]
+                            dlog('msg %s %s' % (ch, ','.join(kinds) or 'other'))
+                            send(ch, 'ابعتلي اللينك كنص، أو اسم الدرس أو اسم الشيخ وأنا أدوّرلك.',
+                                 kb([[btn('🔊 الدروس والخُطب', 'l:list')], [btn('🏠 القائمة', 'menu')]]))
                     elif 'callback_query' in u:
                         handle_callback(u['callback_query'])
                 except Exception:
