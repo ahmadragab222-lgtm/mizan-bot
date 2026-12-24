@@ -855,6 +855,10 @@ def handle_link(chat_id, text):
         return
 
     if send_video(chat_id, url, head, kb_main):
+        if start_sec:
+            link = url if re.search(r'[?&#](?:t|start)=', url) else '%s%st=%d' % (
+                url, '&' if '?' in url else '?', start_sec)
+            send(chat_id, 'نفس اللحظة اللي في اللينك (%s):\n%s' % (_fmt(start_sec), link), kb_main)
         return
     lines = [head, '', 'مقدرتش أرفع الفيديو جوه تليجرام (حجمه أكبر من الحد أو الموقع رافض التحميل).',
              'ده اللينك:', url]
