@@ -1,0 +1,33 @@
+name: probe4
+on:
+  workflow_dispatch: {}
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q youtube-transcript-api yt-dlp
+      - name: transcripts
+        run: |
+          python3 - <<'EOF'
+          print('=== youtube-transcript-api')
+          try:
+              from youtube_transcript_api import YouTubeTranscriptApi
+              api = YouTubeTranscriptApi()
+              for vid in ['KB9__WJkSwY']:
+                  try:
+                      t = api.fetch(vid, languages=['ar'])
+                      txt = ' '.join(s.text for s in t)
+                      print(vid, 'OK len', len(txt))
+                      for w in ['قيام', 'ناشئة', 'المغرب', 'العشاء']:
+                          print('   ', w, w in txt)
+                  except Exception as e:
+                      print(vid, 'ERR', type(e).__name__, str(e)[:200])
+          except Exception as e:
+              print('IMPORT ERR', e)
+          EOF
+      - name: yt-dlp subs
+        run: |
+          yt-dlp --skip-download --write-auto-subs --write-subs --sub-langs "ar.*,ar" --sub-format vtt -o "/tmp/s/%(id)s.%(ext)s" "https://youtu.be/KB9__WJkSwY" 2>&1 | tail -3
+          ls -l /tmp/s 2>/dev/null | head -5 || echo NOSUBS
