@@ -20,3 +20,9 @@
 18:02:32 fq_match -> None (مفيش تفريغ صوت)
 18:02:34 sendVideo ok=True 
 18:08:22 api error getUpdates Conflict: terminated by other getUpdates request; make sure that only one bot instance is running
+18:29:56 api error getUpdates Conflict: terminated by other getUpdates request; make sure that only one bot instance is running
+19:33:05 msg 964763204 text 'https://www.facebook.com/share/v/1FAXHyUpbo/'
+19:33:05 link https://www.facebook.com/share/v/1FAXHyUpbo/
+19:33:09 meta title='on Reels' dur=33
+19:33:25 fq_match -> None (مفيش تطابق واثق)
+19:33:27 sendVideo ok=True 
