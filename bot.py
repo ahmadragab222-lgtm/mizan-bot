@@ -472,40 +472,116 @@ def find_full_episode(chat_id, title, channel, own_dur, own_id=None):
     return {'already': False, 'c': best['c'], 'dur': best['dur'], 'sim': best['score']}, alts
 
 
+def _clean_title(t):
+    if not t:
+        return ''
+    t = htmllib.unescape(t).strip()
+    for junk in ['| TikTok', '- TikTok', '• Instagram photos and videos', '• Instagram', '| Facebook',
+                 '- YouTube', '| YouTube', 'على TikTok', 'TikTok']:
+        t = t.replace(junk, '')
+    return re.sub(r'\s+', ' ', t).strip(' |-–•')
+
+
+GENERIC_WORDS = ['tiktok', 'make your day', 'instagram', 'facebook', 'استكشاف', 'رائجة',
+                 'log in', 'تسجيل الدخول', 'watch videos', 'discover', 'original sound', 'الصوت الأصلي']
+
+
+def _platform(url):
+    low = url.lower()
+    if 'tiktok' in low:
+        return 'تيك توك'
+    if 'instagram' in low:
+        return 'انستجرام'
+    if 'facebook' in low or 'fb.watch' in low:
+        return 'فيسبوك'
+    if 'youtu' in low:
+        return 'يوتيوب'
+    return re.sub(r'^www\.', '', urllib.parse.urlparse(url).netloc or 'الموقع')
+
+
+def _generic(t):
+    if not t:
+        return True
+    low = t.lower()
+    for bad in GENERIC_WORDS:
+        if bad in low:
+            return True
+    return len(_words(t)) < 3
+
+
+def page_title(url):
+    """عنوان الصفحة من og:title أو <title>."""
+    try:
+        html = http_get(url, 25)
+    except Exception:
+        return ''
+    for pat in [r'property=["\']og:title["\'][^>]*content=["\']([^"\']+)',
+                r'content=["\']([^"\']+)["\'][^>]*property=["\']og:title',
+                r'<title[^>]*>(.*?)</title>']:
+        m = re.search(pat, html, re.S | re.I)
+        if m:
+            return _clean_title(m.group(1))
+    return ''
+
+
+def tiktok_title(url):
+    try:
+        u = 'https://www.tiktok.com/oembed?url=' + urllib.parse.quote(url, safe='')
+        d = json.loads(http_get(u, 20))
+        return _clean_title(d.get('title', '')), htmllib.unescape(d.get('author_name', ''))
+    except Exception:
+        return '', ''
+
+
+def instagram_title(url):
+    try:
+        u = 'https://www.instagram.com/api/v1/oembed/?url=' + urllib.parse.quote(url, safe='')
+        d = json.loads(http_get(u, 20))
+        if d.get('title'):
+            return _clean_title(d.get('title', '')), htmllib.unescape(d.get('author_name', ''))
+    except Exception:
+        pass
+    return '', ''
+
+
 def handle_link(chat_id, text):
-    """لينك يوتيوب/فيسبوك → الحلقة الكاملة لنفس الدرس."""
+    """أي لينك → الحلقة الكاملة لنفس الدرس."""
     url = text.strip()
     low = url.lower()
     is_yt = 'youtu' in low
-    is_fb = 'facebook.com' in low or 'fb.watch' in low
-    if not (is_yt or is_fb):
-        send(chat_id, 'اللينك ده مش من يوتيوب ولا فيسبوك.\nابعتلي لينك مقطع من يوتيوب أو فيسبوك وأنا أدوّرلك على الحلقة الكاملة.',
-             kb([[btn('🔊 الدروس والخُطب', 'l:list')], [btn('🏠 القائمة', 'menu')]]))
-        return
-
-    send(chat_id, '⏳ بدوّر على الحلقة الكاملة...')
     title, channel, own_dur, own_id = '', '', 0, None
+
     if is_yt:
         vid, _plid = yt_ids(url)
         if not vid:
-            send(chat_id, 'مش قادر أفهم اللينك ده. تأكد إنه لينك فيديو من يوتيوب.')
+            send(chat_id, 'مش قادر أفهم اللينك ده. تأكد إنه لينك فيديو صحيح.')
             return
         info = yt_info(vid)
         if not info:
             send(chat_id, 'مقدرتش أقرأ الفيديو ده — يمكن محذوف أو خاص.\nجرّب تبعتلي لينك تاني.',
                  kb([[btn('🏠 القائمة', 'menu')]]))
             return
-        title = info.get('title', '')
+        title = _clean_title(info.get('title', ''))
         channel = info.get('author_name', '')
         own_id = vid
         own_dur = yt_duration(vid)
+        send(chat_id, '⏳ بدوّر على الحلقة الكاملة...')
     else:
-        title, channel = fb_title(url)
-        bad = (not title) or ('استكشاف' in title) or ('فيسبوك' in title) or ('Facebook' in title) or len(_words(title)) < 3
-        if bad:
-            send(chat_id, 'فيديو فيسبوك ده مش قادر أقراه (غالبًا محتاج تسجيل دخول أو مش عام).\nابعتلي اسم الدرس أو اسم الشيخ وأنا أدوّرلك على الحلقة الكاملة على يوتيوب.',
+        send(chat_id, '⏳ بقرأ اللينك...')
+        if 'tiktok.com' in low:
+            title, channel = tiktok_title(url)
+        elif 'instagram.com' in low:
+            title, channel = instagram_title(url)
+        elif 'facebook.com' in low or 'fb.watch' in low:
+            title, channel = fb_title(url)
+            title = _clean_title(title)
+        if not title:
+            title = page_title(url)
+        if _generic(title):
+            send(chat_id, 'لينك %s ده مش قادر أقراه (بيحتاج تسجيل دخول أو الفيديو مش عام).\nابعتلي اسم الدرس أو اسم الشيخ وأنا أدوّرلك على الحلقة الكاملة.' % _platform(url),
                  kb([[btn('🔊 الدروس والخُطب', 'l:list')], [btn('🏠 القائمة', 'menu')]]))
             return
+        send(chat_id, '⏳ بدوّر على الحلقة الكاملة...')
 
     res, alts = find_full_episode(chat_id, title, channel, own_dur, own_id)
     head = '🎬 الدرس: %s' % title[:90]
@@ -520,12 +596,15 @@ def handle_link(chat_id, text):
                 lines.append('• %s (%s)\nhttps://youtu.be/%s' % (a['title'][:55], a['dur'], a['id']))
         elif own_id:
             lines.append('ده اللينك اللي بعتّه:\nhttps://youtu.be/%s' % own_id)
-        send(chat_id, '\n'.join(lines), kb([[btn('🏠 القائمة', 'menu')]]))
+        else:
+            lines.append('ابعتلي اسم الدرس أو اسم الشيخ وأنا أدوّرلك.')
+        send(chat_id, '\n'.join(lines), kb([[btn('🔊 الدروس والخُطب', 'l:list')], [btn('🏠 القائمة', 'menu')]]))
         return
 
     if res.get('already'):
-        lines = [head, '', 'الفيديو اللي بعتّه هو الحلقة الكاملة بالفعل%s.' % ((' (%s)' % _fmt(own_dur)) if own_dur else ''),
-                 'https://youtu.be/%s' % own_id]
+        lines = [head, '', 'الفيديو اللي بعتّه هو الحلقة الكاملة بالفعل%s.' % ((' (%s)' % _fmt(own_dur)) if own_dur else '')]
+        if own_id:
+            lines.append('https://youtu.be/%s' % own_id)
         if alts:
             lines.append('\nحلقات قريبة منه:')
             for a in alts[:2]:
