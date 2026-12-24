@@ -1224,8 +1224,9 @@ def tasbih_view(chat_id):
 
 
 # ---------------------------------------------------------------- wird
-def wird_view(chat_id):
-    done = []
+def wird_state(chat_id):
+    """(عدد اللي خلص، الإجمالي، أسماء الباقي)."""
+    items = []
     for k, label in WIRD_ITEMS:
         if k == 'tasbih':
             ok = get_count(chat_id, 'tasbih') >= int(get_setting(chat_id, 'tasbih_goal', TASBIH_GOAL))
@@ -1235,13 +1236,24 @@ def wird_view(chat_id):
             ok = get_count(chat_id, 'lessons') >= 2 or get_count(chat_id, 'wird_lesson') > 0
         else:
             ok = get_count(chat_id, 'wird_' + k) > 0
-        done.append((k, label, ok))
-    lines = ['📋 ورد اليوم\n']
+        items.append((k, label, ok))
+    left = [label for k, label, ok in items if not ok]
+    return sum(1 for k, label, ok in items if ok), len(items), left, items
+
+
+def wird_view(chat_id):
+    n_done, total, left, items = wird_state(chat_id)
+    lines = ['📋 ورد اليوم', 'التقدّم: %s من %s' % (_ar_num(n_done), _ar_num(total)), '']
     rows = []
-    for k, label, ok in done:
+    for k, label, ok in items:
         lines.append(('✅ ' if ok else '⬜️ ') + label)
         if k != 'tasbih':
             rows.append([btn(('↩️ إلغاء %s' if ok else '✅ %s') % label, 'wird:do:%s' % k)])
+    lines.append('')
+    if left:
+        lines.append('الباقي: ' + '، '.join(left))
+    else:
+        lines.append('خلصت وردك النهارده 🌿')
     rows.append([btn('🔄 تحديث', 'wird:show'), btn('🏠 القائمة', 'menu')])
     return '\n'.join(lines), kb(rows)
 
@@ -1793,6 +1805,23 @@ def scheduler():
                         send(ch, '📋 تذكير ورد اليوم:\n\n' + t, k)
                     elif kind == 'lesson':
                         send(ch, '🔊 فاضل درس النهارده. اختار شيخك.', kb([[btn('الدروس', 'l:list')]]))
+                # تنبيه كل ساعة لحد ما يخلّص ورد اليوم
+                try:
+                    wtarget = _mins(get_setting(ch, 'rem_wird', REM_DEFAULT['wird']))
+                    if wtarget >= 0 and now_dt.hour >= (wtarget // 60) + 1:
+                        _n, _t, _left, _items = wird_state(ch)
+                        if _left:
+                            nk = 'wirdnag%02d' % now_dt.hour
+                            c = db()
+                            r = c.execute('SELECT 1 FROM sent WHERE chat_id=? AND day=? AND key=?', (ch, today(), nk)).fetchone()
+                            if not r:
+                                c.execute('INSERT INTO sent VALUES(?,?,?)', (ch, today(), nk))
+                                c.commit()
+                                send(ch, '⏰ فاضل من وردك: ' + '، '.join(_left),
+                                     kb([[btn('📋 وردي', 'wird:show')]]))
+                            c.close()
+                except Exception:
+                    traceback.print_exc()
         except Exception:
             traceback.print_exc()
         time.sleep(30)
