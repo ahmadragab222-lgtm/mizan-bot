@@ -2064,9 +2064,14 @@ def scheduler():
 
 # ---------------------------------------------------------------- main loop
 def main():
+    dlog('start main')
     init_db()
-    me = api('getMe')
-    print('شغال باسم: @%s' % (me.get('result', {}).get('username', '?')), flush=True)
+    try:
+        me = api('getMe', timeout=15)
+        print('شغال باسم: @%s' % (me.get('result', {}).get('username', '?')), flush=True)
+    except Exception as e:
+        dlog('getMe failed %s' % e)
+    dlog('polling')
     threading.Thread(target=scheduler, daemon=True).start()
     deadline = time.time() + int(os.environ.get('MAX_RUN_MINUTES', '0')) * 60 if os.environ.get('MAX_RUN_MINUTES') else None
     offset = int(get_setting(0, 'offset', '0') or 0)
