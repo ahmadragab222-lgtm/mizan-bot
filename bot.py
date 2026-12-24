@@ -438,9 +438,12 @@ def fb_title(url):
 
 def find_full_episode(chat_id, title, channel, own_dur, own_id=None):
     """يدور على الحلقة الكاملة لنفس الدرس: نفس القناة + نفس العنوان + الأطول."""
-    q = re.sub(r'^[\d\s\-\|.]+', '', title or '').strip() or title
+    core = re.sub(r'^[\d\s\-\|.]+', '', title or '').strip() or title
+    q = (core + ' ' + channel).strip() if channel else core
     cands = yt_search(q, 15)
+    core_words = _words(core)
     ch_norm = _norm(channel)
+    ch_words = _words(channel)
     scored = []
     own_from_search = 0
     for c in cands:
@@ -450,8 +453,17 @@ def find_full_episode(chat_id, title, channel, own_dur, own_id=None):
         qn, cn = _nums(title), _nums(c['title'])
         if qn and cn and not (qn & cn):
             continue
-        sim = _sim(title, c['title'])
-        same_ch = bool(ch_norm) and (_norm(c.get('channel', '')) in ch_norm or ch_norm in _norm(c.get('channel', '')))
+        # عنوان قصير (كلمة أو كلمتين): لازم الكلمة تكون موجودة في عنوان المرشح
+        if len(core_words) <= 2 and core_words and not (core_words & _words(c['title'])):
+            continue
+        cch = _words(c.get('channel', ''))
+        ch_sim = (len(ch_words & cch) / float(len(ch_words))) if ch_words else 0.0
+        same_ch = ch_sim >= 0.5
+        if len(core_words) <= 2:
+            # عنوان قصير: لازم كلمة العنوان تكون جوه عنوان المرشح + تشابه في القناة
+            sim = 0.8 if (core_words and core_words <= _words(c['title']) and ch_sim >= 0.3) else 0.0
+        else:
+            sim = _sim(title, c['title'])
         score = sim + (0.35 if same_ch else 0.0)
         scored.append({'sim': sim, 'same_ch': same_ch, 'dur': _secs(c['dur']), 'c': c})
     scored.sort(key=lambda x: (x['score'] if 'score' in x else x['sim'] + (0.35 if x['same_ch'] else 0), x['dur']), reverse=True)
@@ -462,7 +474,7 @@ def find_full_episode(chat_id, title, channel, own_dur, own_id=None):
     good.sort(key=lambda x: (x['dur'] * (0.4 + x['score'])), reverse=True)
     alts = [x['c'] for x in good[:3]]
     if not good:
-        return None, alts
+        return None, [x['c'] for x in scored[:3]]
     best = good[0]
     # لو اللي اتبعت طويل (>20 دقيقة) ومفيش بديل أطول بكتير على نفس القناة → يبقى هو الكامل
     if own_dur >= 1200 and best['dur'] <= own_dur * 1.25:
@@ -497,6 +509,14 @@ def _platform(url):
     if 'youtu' in low:
         return 'يوتيوب'
     return re.sub(r'^www\.', '', urllib.parse.urlparse(url).netloc or 'الموقع')
+
+
+def _generic_meta(t):
+    """زي _generic بس من غير شرط عدد الكلمات (عناوين yt-dlp ممكن تكون كلمة واحدة)."""
+    if not t:
+        return True
+    low = t.lower()
+    return any(bad in low for bad in GENERIC_WORDS)
 
 
 def _generic(t):
@@ -554,10 +574,20 @@ def ytdlp_meta(url):
             return None
         d = json.loads(r.stdout)
         title = (d.get('title') or d.get('fulltitle') or '').strip()
+        desc = (d.get('description') or '').strip().split('\n')[0][:160]
+        # عنوان زي "12K views · 1.1K reactions | الإله | الشيخ ..." → نشيل الإحصائيات
+        if re.search(r'views|reactions|مشاهدة|تفاعل|likes', title, re.I):
+            cleaned = re.sub(r'^[^|]*\|\s*', '', title).strip()
+            title = desc if (desc and len(_words(desc)) >= 2) else cleaned
         if not title:
-            desc = (d.get('description') or '').strip().split('\n')[0][:120]
             title = desc
-        up = d.get('uploader') or d.get('channel') or d.get('uploader_id') or ''
+        up = d.get('uploader') or d.get('channel') or ''
+        # نشيل اسم القناة من العنوان لو مكرر
+        if up:
+            for variant in {up, up.replace('الشيخ ', ''), up.replace('د. ', ''), up.replace('د ', '')}:
+                if variant and variant in title:
+                    title = title.replace(variant, ' ')
+        title = re.sub(r'\s*[|\-–]\s*$', '', re.sub(r'\s+', ' ', title)).strip(' |-–')
         return {'title': title, 'uploader': up} if title else None
     except Exception:
         return None
@@ -598,7 +628,7 @@ def handle_link(chat_id, text):
             title = page_title(url)
         if _generic(title):
             meta = ytdlp_meta(url)
-            if meta and not _generic(meta['title']):
+            if meta and not _generic_meta(meta['title']):
                 title = meta['title']
                 channel = meta.get('uploader', '')
             else:
@@ -638,7 +668,7 @@ def handle_link(chat_id, text):
 
     c = res['c']
     lines = [head, '',
-             'الحلقة الكاملة (%s) — تطابق %d%%:' % (c['dur'], int(res['sim'] * 100)),
+             'الحلقة الكاملة (%s) — تطابق %d%%:' % (c['dur'], int(min(0.99, res['sim']) * 100)),
              'https://youtu.be/%s' % c['id'],
              '— %s' % c['title'][:80]]
     if alts:
