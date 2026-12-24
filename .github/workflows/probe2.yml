@@ -1,0 +1,28 @@
+name: probe2
+on:
+  workflow_dispatch: {}
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q yt-dlp
+      - name: run link path
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+        run: |
+          python3 - <<'EOF'
+          import os, shutil, bot
+          print('yt-dlp:', shutil.which('yt-dlp'))
+          url = 'https://www.facebook.com/share/r/1RtYTiCqC9/'
+          m = bot.ytdlp_meta(url)
+          print('meta:', (m or {}).get('title', '')[:80], '|', (m or {}).get('uploader'), '|', (m or {}).get('dur'))
+          p = bot.dl_video(url)
+          print('dl path:', p, (os.path.getsize(p) / 1048576.0 if p else 0), 'MB')
+          if p:
+              content = open(p, 'rb').read()
+              r = bot.api('sendVideo', files={'video': (os.path.basename(p), content, 'video/mp4')},
+                          timeout=300, chat_id=1, caption='probe', supports_streaming=True)
+              print('sendVideo result:', r)
+          EOF
