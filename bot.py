@@ -349,8 +349,12 @@ def yt_search(q, limit=10):
             v = r.get('videoId')
             if not v:
                 continue
+            runs = (r.get('ownerText') or {}).get('runs') or []
+            cid = None
+            if runs:
+                cid = ((runs[0].get('navigationEndpoint') or {}).get('browseEndpoint') or {}).get('browseId')
             res.append({'id': v, 'title': _txt(r.get('title')), 'dur': _txt(r.get('lengthText')),
-                        'channel': _txt((r.get('ownerText') or {}))})
+                        'channel': _txt((r.get('ownerText') or {})), 'cid': cid})
             if len(res) >= limit:
                 break
         return res
@@ -412,6 +416,27 @@ def _sim(a, b):
     if not A or not B:
         return 0.0
     return len(A & B) / float(len(A | B))
+
+
+def yt_channel_search(cid, q, limit=10):
+    """بحث جوه قناة الشيخ نفسها."""
+    try:
+        url = 'https://www.youtube.com/channel/%s/search?hl=ar&query=%s' % (cid, urllib.parse.quote(q))
+        data = _ytdata(http_get(url, 25))
+        out = []
+        _walk(data, 'videoRenderer', out)
+        res = []
+        for r in out:
+            v = r.get('videoId')
+            if not v:
+                continue
+            res.append({'id': v, 'title': _txt(r.get('title')), 'dur': _txt(r.get('lengthText')),
+                        'channel': _txt((r.get('ownerText') or {}))})
+            if len(res) >= limit:
+                break
+        return res
+    except Exception:
+        return []
 
 
 def yt_duration(vid):
@@ -584,30 +609,61 @@ def find_full_episode(chat_id, title, channel, own_dur, own_id=None, desc=''):
                 continue
             sim = 0.9
         scored.append({'sim': sim, 'ch_sim': ch_sim, 'dur': _secs(c['dur']), 'c': c})
+    # خطوة تانية: بحث جوه قناة الشيخ نفسها (مرشح مش مؤكد)
+    longs = []
+    if own_dur:
+        spk_cid = None
+        for x in near:
+            if x['c'].get('cid') and x['ch_sim'] >= 0.5:
+                spk_cid = x['c']['cid']
+                break
+        if spk_cid:
+            need = max(300, own_dur * 3)
+            words = [w for w in re.split(r'[\s\.\|\-،؟!]+', (core_clean or core)) if len(w) >= 3][:3]
+            tries = [' '.join(words)] if words else []
+            if dist_words:
+                tries.append(' '.join(sorted(dist_words)[:2]))
+            for qq in tries:
+                got = [y for y in yt_channel_search(spk_cid, qq) if _secs(y['dur']) >= need]
+                if got:
+                    longs = got
+                    break
+            # لازم عنوانه فيه كلمة من الدرس نفسه، وإلا منعرضش حد
+            longs = [y for y in longs if (_words(y['title']) & dist_words)]
+            longs.sort(key=lambda y: _secs(y['dur']), reverse=True)
+
+    def pick_guess(alts_list):
+        for y in longs:
+            if own_id and y['id'] == own_id:
+                continue
+            if any(a['id'] == y['id'] for a in alts_list):
+                continue
+            return y
+        return None
     if not scored:
         near.sort(key=lambda x: (x['distinct'], x['shared'], x['dur']), reverse=True)
         alts = [x['c'] for x in near[:3]]
         if own_dur and own_dur >= 900:
-            return {'already': True, 'c': None}, alts
-        return None, alts
+            return {'already': True, 'c': None}, alts, guess
+        return None, alts, pick_guess(alts)
     scored.sort(key=lambda x: (x['dur'] * (0.4 + x['sim']), x['ch_sim']), reverse=True)
     best = scored[0]
     alts = [x['c'] for x in scored[1:4]]
     own_dur = own_dur or 0
     if own_dur >= 900 and best['dur'] <= own_dur * 1.25:
-        return {'already': True, 'c': None}, alts
+        return {'already': True, 'c': None}, alts, pick_guess(alts)
     if own_dur and best['dur'] and own_dur >= best['dur'] * 0.85:
-        return {'already': True, 'c': None}, alts
+        return {'already': True, 'c': None}, alts, pick_guess(alts)
     # قاعدة الطول: «الحلقة الكاملة» لازم تكون أطول بكتير من مقطعه (٥ دقايق على الأقل و٣ أضعاف)
     if own_dur:
         need = max(300, own_dur * 3)
         strong = [x for x in scored if x['dur'] >= need]
         if not strong:
             short = sorted(scored, key=lambda x: x['dur'], reverse=True)[:3]
-            return None, [x['c'] for x in short]
+            return None, [x['c'] for x in short], pick_guess([x['c'] for x in short])
         best = strong[0]
         alts = [x['c'] for x in strong[1:4]]
-    return {'already': False, 'c': best['c'], 'dur': best['dur'], 'sim': best['sim']}, alts
+    return {'already': False, 'c': best['c'], 'dur': best['dur'], 'sim': best['sim']}, alts, pick_guess(alts)
 
 
 def ytdlp_meta(url):
@@ -746,12 +802,18 @@ def handle_link(chat_id, text):
                 return
         send(chat_id, '⏳ بدوّر على الحلقة الكاملة...')
 
-    res, alts = find_full_episode(chat_id, title, channel, own_dur, own_id, desc)
+    res, alts, guess = find_full_episode(chat_id, title, channel, own_dur, own_id, desc)
     head = '🎬 الدرس: %s' % title[:90]
     if channel:
         head += '\nالقناة: %s' % channel
     kb_main = kb([[btn('🔊 الدروس والخُطب', 'l:list')], [btn('🏠 القائمة', 'menu')]])
     own_url = ('https://youtu.be/%s' % own_id) if own_id else url
+
+    def guess_lines():
+        if not guess:
+            return []
+        return ['', 'أطول فيديو من قناة الشيخ على نفس الموضوع (مش مؤكد إنه نفس الدرس):',
+                '• %s (%s)\nhttps://youtu.be/%s' % (guess['title'][:60], guess['dur'], guess['id'])]
 
     def near_lines():
         out = ['', 'فيديوهات قريبة (ممكن تكون درس تاني أو أقصر من كده — مش الحلقة الكاملة):']
@@ -775,9 +837,12 @@ def handle_link(chat_id, text):
             lines += near_lines()
         elif not sent:
             lines.append('\nلو تعرف اسم الدرس أو السلسلة ابعتهولي وأنا أدوّرلك.')
-        if sent and alts:
-            send(chat_id, '\n'.join(near_lines()[1:]), kb_main)
-        elif not sent:
+        lines += guess_lines()
+        if sent:
+            tail = near_lines()[1:] + guess_lines()[1:]
+            if tail:
+                send(chat_id, '\n'.join(tail), kb_main)
+        else:
             send(chat_id, '\n'.join(lines), kb_main)
         return
 
