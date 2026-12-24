@@ -19,3 +19,4 @@
 18:02:28 meta title='انت متخيل إن إبليس ممكن ييجي يوسوسلك بطاعة؟ 😳' dur=65
 18:02:32 fq_match -> None (مفيش تفريغ صوت)
 18:02:34 sendVideo ok=True 
+18:08:22 api error getUpdates Conflict: terminated by other getUpdates request; make sure that only one bot instance is running
