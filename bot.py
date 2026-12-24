@@ -1,0 +1,903 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""بوت ميزان يومك على تليجرام - يعمل على ويندوز أو لينكس، من غير أي مكتبات خارجية."""
+import json, os, re, sys, time, sqlite3, threading, urllib.request, urllib.parse, datetime, traceback
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+DATA = os.path.join(BASE, 'data')
+DB   = os.path.join(BASE, 'mizan.db')
+API_BASE = os.environ.get('TELEGRAM_API_BASE', 'https://api.telegram.org')
+
+try:
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+except Exception:
+    pass
+
+# ---------------------------------------------------------------- data
+def load(name):
+    with open(os.path.join(DATA, name), encoding='utf-8') as f:
+        return json.load(f)
+
+AZKAR    = load('azkar.json')
+SURAHS   = load('surahs.json')
+RECITERS = load('reciters.json')
+LESSONS  = load('lessons.json')
+VIDEOS   = load('videos.json')
+
+SHEIKHS = list(LESSONS.keys())
+MAX_URL_AUDIO = 20 * 1024 * 1024      # تليجرام بيسحب من لينك لحد 20 ميجا
+MAX_UPLOAD    = 50 * 1024 * 1024      # أقصى ملف يبعته البوت نفسه
+ALLOW_UPLOAD  = os.environ.get('MIZAN_UPLOAD_BIG', '1') == '1'
+
+WIRD_ITEMS = [
+    ('morning', 'أذكار الصباح'),
+    ('evening', 'أذكار المساء'),
+    ('quran',   '١٠ صفحات قرآن'),
+    ('tasbih',  '٥٠٠٠ تسبيحة'),
+    ('lesson',  'درسان صوتيان'),
+]
+REM_KINDS = [('morning', 'أذكار الصباح'), ('evening', 'أذكار المساء'), ('wird', 'ورد اليوم'), ('lesson', 'درس اليوم')]
+REM_DEFAULT = {'morning': '05:30', 'evening': '18:00', 'wird': '21:00', 'lesson': '20:00'}
+TASBIH_GOAL = 5000
+
+
+# ---------------------------------------------------------------- token
+def read_token():
+    t = os.environ.get('TELEGRAM_BOT_TOKEN', '').strip()
+    if t:
+        return t
+    p = os.path.join(BASE, 'token.txt')
+    if os.path.exists(p):
+        t = open(p, encoding='utf-8').read().strip()
+        if t and not t.startswith('#'):
+            return t
+    if not sys.stdin or not sys.stdin.isatty():
+        return ''
+    print('محتاج توكن البوت من BotFather.\nالصقه هنا واضغط Enter:')
+    try:
+        t = input().strip()
+    except Exception:
+        t = ''
+    if t:
+        open(p, 'w', encoding='utf-8').write(t)
+    return t
+
+
+TOKEN = read_token()
+if not TOKEN:
+    print('مفيش توكن. حط التوكن في ملف token.txt جنب البرنامج وشغله تاني.')
+    sys.exit(1)
+API = '%s/bot%s/' % (API_BASE, TOKEN)
+
+
+# ---------------------------------------------------------------- tg api
+def _multipart(fields, files):
+    b = '----mizan' + str(int(time.time() * 1000))
+    out = []
+    for k, v in fields.items():
+        if v is None:
+            continue
+        if isinstance(v, (dict, list)):
+            v = json.dumps(v, ensure_ascii=False)
+        out.append(('--%s\r\nContent-Disposition: form-data; name="%s"\r\n\r\n%s\r\n' % (b, k, v)).encode('utf-8'))
+    for k, (fn, content) in files.items():
+        out.append(('--%s\r\nContent-Disposition: form-data; name="%s"; filename="%s"\r\nContent-Type: audio/mpeg\r\n\r\n' % (b, k, fn)).encode('utf-8'))
+        out.append(content)
+        out.append(b'\r\n')
+    out.append(('--%s--\r\n' % b).encode('utf-8'))
+    return b''.join(out), 'multipart/form-data; boundary=%s' % b
+
+
+def api(method, files=None, timeout=70, **params):
+    for attempt in range(3):
+        try:
+            if files:
+                body, ctype = _multipart(params, files)
+            else:
+                body = json.dumps(params, ensure_ascii=False).encode('utf-8')
+                ctype = 'application/json'
+            req = urllib.request.Request(API + method, data=body, headers={'Content-Type': ctype})
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return json.loads(r.read().decode('utf-8'))
+        except urllib.error.HTTPError as e:
+            try:
+                err = json.loads(e.read().decode('utf-8'))
+            except Exception:
+                err = {'description': str(e)}
+            if e.code in (429, 500, 502, 503, 504) and attempt < 2:
+                time.sleep(2 + attempt * 2)
+                continue
+            desc = err.get('description') or ''
+            if 'message is not modified' not in desc and 'query is too old' not in desc:
+                print('[api error]', method, desc)
+            return {'ok': False, 'description': desc}
+        except Exception as e:
+            if attempt < 2:
+                time.sleep(2)
+                continue
+            print('[net error]', method, e)
+            return {'ok': False, 'description': str(e)}
+
+
+def send(chat_id, text, kb=None, parse=None):
+    p = {'chat_id': chat_id, 'text': text, 'disable_web_page_preview': True}
+    if kb:
+        p['reply_markup'] = kb
+    if parse:
+        p['parse_mode'] = parse
+    return api('sendMessage', **p)
+
+
+def edit(chat_id, msg_id, text, kb=None):
+    p = {'chat_id': chat_id, 'message_id': msg_id, 'text': text, 'disable_web_page_preview': True}
+    if kb:
+        p['reply_markup'] = kb
+    r = api('editMessageText', **p)
+    if not r.get('ok'):
+        if 'message is not modified' in (r.get('description') or ''):
+            return r
+        return send(chat_id, text, kb)
+    return r
+
+
+def send_audio(chat_id, url, title, performer, caption=None):
+    return api('sendAudio', chat_id=chat_id, audio=url, title=title, performer=performer, caption=caption or '')
+
+
+def send_audio_file(chat_id, path, title, performer, caption=None):
+    with open(path, 'rb') as f:
+        content = f.read()
+    return api('sendAudio', files={'audio': (os.path.basename(path), content)},
+               chat_id=chat_id, title=title, performer=performer, caption=caption or '')
+
+
+def url_size(url):
+    try:
+        req = urllib.request.Request(url, method='HEAD', headers={'User-Agent': 'Mozilla/5.0'})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return int(r.headers.get('Content-Length') or 0)
+    except Exception:
+        return 0
+
+
+def download(url, path):
+    req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+    with urllib.request.urlopen(req, timeout=120) as r, open(path, 'wb') as f:
+        while True:
+            chunk = r.read(262144)
+            if not chunk:
+                break
+            f.write(chunk)
+
+
+def get_size(url):
+    key = 'size:' + url
+    v = cache_get(key)
+    if v:
+        return int(v)
+    s = url_size(url)
+    if s:
+        cache_set(key, s)
+    return s
+
+
+def send_audio_fid(chat_id, fid, caption=None):
+    return api('sendAudio', chat_id=chat_id, audio=fid, caption=caption or '')
+
+
+def note_send(chat_id, text):
+    r = send(chat_id, text)
+    return (r.get('result') or {}).get('message_id')
+
+
+def note_drop(chat_id, mid):
+    if mid:
+        api('deleteMessage', chat_id=chat_id, message_id=mid)
+
+
+def log_time(kind, url, t0):
+    try:
+        with open(os.path.join(BASE, 'bot.log'), 'a', encoding='utf-8') as f:
+            f.write('%s %.1fs %-5s %s\n' % (datetime.datetime.now().strftime('%H:%M:%S'), time.time() - t0, kind, url[-70:]))
+    except Exception:
+        pass
+
+
+def deliver_audio(chat_id, url, title, performer, caption=None):
+    """أسرع طريقة: file_id متخزن → لينك مباشر (≤٢٠ ميجا) → لينك فوري مع زرار تنزيل للملفات الكبيرة."""
+    t0 = time.time()
+    fid = cache_get('fid:' + url)
+    if fid:
+        r = send_audio_fid(chat_id, fid, caption)
+        if r.get('ok'):
+            log_time('fid', url, t0)
+            return True
+    size = get_size(url)
+    if size and size <= MAX_URL_AUDIO:
+        note = None
+        if size > 3 * 1024 * 1024:
+            note = note_send(chat_id, '⏳ بجهّز الملف...')
+        r = send_audio(chat_id, url, title, performer, caption)
+        if r.get('ok'):
+            a = (r.get('result') or {}).get('audio') or {}
+            if a.get('file_id'):
+                cache_set('fid:' + url, a['file_id'])
+            note_drop(chat_id, note)
+            log_time('url', url, t0)
+            return True
+        note_drop(chat_id, note)
+    # أكبر من حد اللينك: نبعت اللينك فورًا + زرار لو عايز الملف جوه تليجرام
+    pid = str(int(time.time() * 1000))[-9:]
+    cache_set('au:' + pid, {'url': url, 'title': title, 'performer': performer, 'caption': caption or title})
+    mb = round(size / 1048576, 1) if size else '؟'
+    txt = '%s\n\nحجم الملف %s ميجا (أكبر من حد تليجرام المباشر ٢٠ ميجا).\nاسمعها حالًا من اللينك ده:\n%s' % (caption or title, mb, url)
+    if size and size <= MAX_UPLOAD and ALLOW_UPLOAD:
+        txt += '\n\nولو عايزها ملف جوه تليجرام، دوس الزرار — بتنزّل مرة واحدة وبتفضل جاهزة بعد كده.'
+        send(chat_id, txt, kb([[btn('⬇️ نزّلها جوه تليجرام', 'au:' + pid)]]))
+    else:
+        send(chat_id, txt)
+    log_time('link', url, t0)
+    return True
+
+
+def upload_pending(chat_id, pid):
+    """تنزيل ورفع ملف كبير بعد ما المستخدم يطلبه."""
+    data = cache_get('au:' + pid)
+    if not data:
+        send(chat_id, 'الطلب ده انتهى، اختار الملف تاني.')
+        return
+    url = data['url']
+    fid = cache_get('fid:' + url)
+    if fid:
+        r = send_audio_fid(chat_id, fid, data['caption'])
+        if r.get('ok'):
+            return
+    note = note_send(chat_id, '⏳ بنزّل الملف...')
+    tmp = os.path.join(BASE, 'tmp_audio.mp3')
+    try:
+        download(url, tmp)
+        r = send_audio_file(chat_id, tmp, data['title'], data['performer'], data['caption'])
+        if r.get('ok'):
+            a = (r.get('result') or {}).get('audio') or {}
+            if a.get('file_id'):
+                cache_set('fid:' + url, a['file_id'])
+    except Exception as e:
+        print('[upload error]', e)
+        send(chat_id, 'مقدرتش أنزّل الملف ده دلوقتي، جرّب من اللينك.')
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        note_drop(chat_id, note)
+
+
+# ---------------------------------------------------------------- storage
+def db():
+    c = sqlite3.connect(DB, timeout=20)
+    c.row_factory = sqlite3.Row
+    return c
+
+
+def init_db():
+    c = db()
+    c.executescript('''
+    CREATE TABLE IF NOT EXISTS users(chat_id INTEGER PRIMARY KEY, name TEXT, joined TEXT);
+    CREATE TABLE IF NOT EXISTS setting(chat_id INTEGER, key TEXT, value TEXT, PRIMARY KEY(chat_id,key));
+    CREATE TABLE IF NOT EXISTS counter(chat_id INTEGER, day TEXT, key TEXT, value INTEGER, PRIMARY KEY(chat_id,day,key));
+    CREATE TABLE IF NOT EXISTS sent(chat_id INTEGER, day TEXT, key TEXT, PRIMARY KEY(chat_id,day,key));
+    CREATE TABLE IF NOT EXISTS cache(k TEXT PRIMARY KEY, v TEXT);
+    ''')
+    c.commit()
+    c.close()
+
+
+def today():
+    return datetime.date.today().isoformat()
+
+
+def get_setting(chat_id, key, default=None):
+    c = db()
+    r = c.execute('SELECT value FROM setting WHERE chat_id=? AND key=?', (chat_id, key)).fetchone()
+    c.close()
+    return r['value'] if r else default
+
+
+def set_setting(chat_id, key, value):
+    c = db()
+    c.execute('INSERT OR REPLACE INTO setting VALUES(?,?,?)', (chat_id, key, str(value)))
+    c.commit()
+    c.close()
+
+
+def bump(chat_id, key, n=1):
+    c = db()
+    c.execute('INSERT INTO counter(chat_id,day,key,value) VALUES(?,?,?,?) ON CONFLICT(chat_id,day,key) DO UPDATE SET value=value+?',
+              (chat_id, today(), key, n, n))
+    c.commit()
+    v = c.execute('SELECT value FROM counter WHERE chat_id=? AND day=? AND key=?', (chat_id, today(), key)).fetchone()['value']
+    c.close()
+    return v
+
+
+def get_count(chat_id, key):
+    c = db()
+    r = c.execute('SELECT value FROM counter WHERE chat_id=? AND day=? AND key=?', (chat_id, today(), key)).fetchone()
+    c.close()
+    return r['value'] if r else 0
+
+
+def cache_get(k):
+    c = db()
+    r = c.execute('SELECT v FROM cache WHERE k=?', (k,)).fetchone()
+    c.close()
+    return json.loads(r['v']) if r else None
+
+
+def cache_set(k, v):
+    c = db()
+    c.execute('INSERT OR REPLACE INTO cache VALUES(?,?)', (k, json.dumps(v, ensure_ascii=False)))
+    c.commit()
+    c.close()
+
+
+# ---------------------------------------------------------------- keyboards
+def kb(rows):
+    return {'inline_keyboard': rows}
+
+
+def btn(text, data):
+    return {'text': text, 'callback_data': data}
+
+
+MAIN_MENU = {'keyboard': [
+    [{'text': '📖 القرآن الكريم'}, {'text': '🔊 الدروس والخُطب'}],
+    [{'text': '🌅 أذكار الصباح'}, {'text': '🌙 أذكار المساء'}],
+    [{'text': '😴 أذكار النوم'}, {'text': '📿 التسبيح'}],
+    [{'text': '📋 ورد اليوم'}, {'text': '⏰ التذكيرات'}],
+    [{'text': '🎬 فيديو'}, {'text': 'ℹ️ مساعدة'}],
+], 'resize_keyboard': True}
+
+
+def back_menu():
+    return kb([[btn('🏠 القائمة', 'menu')]])
+
+
+# ---------------------------------------------------------------- azkar
+def azkar_text(kind, i):
+    a = AZKAR[kind]
+    item = a['items'][i]
+    icon = {'morning': '🌅', 'evening': '🌙', 'sleep': '😴'}[kind]
+    body = '%s %s  (%d/%d)\n\n%s' % (icon, a['title'], i + 1, len(a['items']), item['text'])
+    if item.get('count', 1) > 1:
+        body += '\n\n🔁 تُقال %d مرات' % item['count']
+    return body
+
+
+def azkar_kb(kind, i):
+    a = AZKAR[kind]
+    rows = []
+    if i + 1 < len(a['items']):
+        rows.append([btn('التالي (%d/%d) ➡️' % (i + 2, len(a['items'])), 'azk:%s:%d' % (kind, i + 1))])
+    else:
+        rows.append([btn('✅ خلصت الأذكار', 'azk:done:%s' % kind)])
+    if i > 0:
+        rows.append([btn('⬅️ السابق', 'azk:%s:%d' % (kind, i - 1)), btn('🏠 القائمة', 'menu')])
+    else:
+        rows.append([btn('🏠 القائمة', 'menu')])
+    return kb(rows)
+
+
+def start_azkar(chat_id, kind):
+    bump(chat_id, 'azk_' + kind)
+    send(chat_id, azkar_text(kind, 0), azkar_kb(kind, 0))
+
+
+# ---------------------------------------------------------------- tasbih
+def tasbih_view(chat_id):
+    n = get_count(chat_id, 'tasbih')
+    goal = int(get_setting(chat_id, 'tasbih_goal', TASBIH_GOAL))
+    pct = min(100, int(n * 100 / goal)) if goal else 0
+    bar = '▓' * int(pct / 10) + '░' * (10 - int(pct / 10))
+    txt = '📿 التسبيح\n\nالنهارده: %d\nالهدف: %d\n%s %d%%\n\nاضغط الزرار وعدّ.' % (n, goal, bar, pct)
+    return txt, kb([[btn('📿 سبّح', 'tsb:+1')], [btn('🔄 تصفير', 'tsb:reset'), btn('🏠 القائمة', 'menu')]])
+
+
+# ---------------------------------------------------------------- wird
+def wird_view(chat_id):
+    done = []
+    for k, label in WIRD_ITEMS:
+        if k == 'tasbih':
+            ok = get_count(chat_id, 'tasbih') >= int(get_setting(chat_id, 'tasbih_goal', TASBIH_GOAL))
+        elif k == 'quran':
+            ok = get_count(chat_id, 'quran_pages') >= 10 or get_count(chat_id, 'wird_quran') > 0
+        elif k == 'lesson':
+            ok = get_count(chat_id, 'lessons') >= 2 or get_count(chat_id, 'wird_lesson') > 0
+        else:
+            ok = get_count(chat_id, 'wird_' + k) > 0
+        done.append((k, label, ok))
+    lines = ['📋 ورد اليوم\n']
+    rows = []
+    for k, label, ok in done:
+        lines.append(('✅ ' if ok else '⬜️ ') + label)
+        if k != 'tasbih':
+            rows.append([btn(('↩️ إلغاء %s' if ok else '✅ %s') % label, 'wird:do:%s' % k)])
+    rows.append([btn('🔄 تحديث', 'wird:show'), btn('🏠 القائمة', 'menu')])
+    return '\n'.join(lines), kb(rows)
+
+
+# ---------------------------------------------------------------- quran
+def reciter_list(page=0, filt=None):
+    items = RECITERS
+    if filt:
+        f = filt.strip()
+        items = [r for r in items if f in r['name']]
+    per = 8
+    chunk = items[page * per:(page + 1) * per]
+    rows = [[btn(r['name'], 'q:r:%d' % RECITERS.index(r))] for r in chunk]
+    nav = []
+    if page > 0:
+        nav.append(btn('⬅️', 'q:rp:%d' % (page - 1)))
+    nav.append(btn('%d/%d' % (page + 1, max(1, (len(items) + per - 1) // per)), 'noop'))
+    if (page + 1) * per < len(items):
+        nav.append(btn('➡️', 'q:rp:%d' % (page + 1)))
+    rows.append(nav)
+    rows.append([btn('🔍 ابحث باسم القارئ', 'q:find')])
+    rows.append([btn('🏠 القائمة', 'menu')])
+    head = '📖 القرآن الكريم — اختار القارئ (%d قارئ)\n' % len(items)
+    if filt:
+        head += '(بحث: %s)\n' % filt
+    return head, kb(rows)
+
+
+def surah_list(ridx, page=0):
+    per = 10
+    chunk = SURAHS[page * per:(page + 1) * per]
+    rows = []
+    for s in chunk:
+        rows.append([btn('%d. %s' % (s['n'], s['name']), 'q:s:%d:%d' % (ridx, s['n']))])
+    nav = []
+    if page > 0:
+        nav.append(btn('⬅️', 'q:sp:%d:%d' % (ridx, page - 1)))
+    nav.append(btn('%d/%d' % (page + 1, 12), 'noop'))
+    if (page + 1) * per < len(SURAHS):
+        nav.append(btn('➡️', 'q:sp:%d:%d' % (ridx, page + 1)))
+    rows.append(nav)
+    rows.append([btn('🔙 القراء', 'q:list'), btn('🏠 القائمة', 'menu')])
+    return 'اختار السورة:', kb(rows)
+
+
+# ---------------------------------------------------------------- lessons
+def sheikh_list():
+    rows = [[btn(n, 'l:s:%d' % i)] for i, n in enumerate(SHEIKHS)]
+    rows.append([btn('🔍 ابحث عن شيخ أو سلسلة', 'l:search')])
+    rows.append([btn('🏠 القائمة', 'menu')])
+    return '🔊 الدروس والخُطب\nاختار الشيخ:', kb(rows)
+
+
+def series_list(si, page=0):
+    items = LESSONS[SHEIKHS[si]]
+    per = 6
+    chunk = items[page * per:(page + 1) * per]
+    rows = []
+    for x in chunk:
+        t = x['title']
+        t = t[:55] + ('…' if len(t) > 55 else '')
+        if x.get('n'):
+            t += ' (%d)' % x['n']
+        rows.append([btn(t, 'l:i:%d:%d' % (si, items.index(x)))])
+    nav = []
+    if page > 0:
+        nav.append(btn('⬅️', 'l:sp:%d:%d' % (si, page - 1)))
+    nav.append(btn('%d/%d' % (page + 1, max(1, (len(items) + per - 1) // per)), 'noop'))
+    if (page + 1) * per < len(items):
+        nav.append(btn('➡️', 'l:sp:%d:%d' % (si, page + 1)))
+    rows.append(nav)
+    rows.append([btn('🔙 المشايخ', 'l:list'), btn('🏠 القائمة', 'menu')])
+    return '🔊 %s\nاختار السلسلة أو مجموعة الدروس:' % SHEIKHS[si], kb(rows)
+
+
+def series_files(si, ii):
+    ident = LESSONS[SHEIKHS[si]][ii]['id']
+    key = 'files:' + ident
+    files = cache_get(key)
+    if files is None:
+        try:
+            with urllib.request.urlopen('https://archive.org/metadata/' + ident, timeout=40) as r:
+                meta = json.loads(r.read().decode('utf-8'))
+            files = [f['name'] for f in meta.get('files', []) if f.get('name', '').lower().endswith('.mp3')]
+            files.sort()
+        except Exception as e:
+            print('[archive error]', e)
+            files = []
+        cache_set(key, files)
+    return files
+
+
+def files_view(si, ii, page=0):
+    files = series_files(si, ii)
+    if not files:
+        return 'مفيش ملفات صوتية في السلسلة دي.', kb([[btn('🔙 رجوع', 'l:s:%d' % si)], [btn('🏠 القائمة', 'menu')]])
+    per = 8
+    chunk = files[page * per:(page + 1) * per]
+    rows = []
+    for f in chunk:
+        nm = re.sub(r'\.mp3$', '', f.split('/')[-1])
+        rows.append([btn(nm[:52] + ('…' if len(nm) > 52 else ''), 'l:p:%d:%d:%d' % (si, ii, files.index(f)))])
+    nav = []
+    if page > 0:
+        nav.append(btn('⬅️', 'l:fp:%d:%d:%d' % (si, ii, page - 1)))
+    nav.append(btn('%d/%d' % (page + 1, (len(files) + per - 1) // per), 'noop'))
+    if (page + 1) * per < len(files):
+        nav.append(btn('➡️', 'l:fp:%d:%d:%d' % (si, ii, page + 1)))
+    rows.append(nav)
+    rows.append([btn('🔙 السلاسل', 'l:s:%d' % si), btn('🏠 القائمة', 'menu')])
+    return '🔊 %s\nعدد الحلقات: %d' % (LESSONS[SHEIKHS[si]][ii]['title'][:70], len(files)), kb(rows)
+
+
+def play_file(chat_id, si, ii, fi):
+    files = series_files(si, ii)
+    if fi >= len(files):
+        send(chat_id, 'الملف مش موجود.')
+        return
+    name = files[fi]
+    ident = LESSONS[SHEIKHS[si]][ii]['id']
+    url = 'https://archive.org/download/%s/%s' % (ident, urllib.parse.quote(name))
+    title = re.sub(r'\.mp3$', '', name.split('/')[-1])
+    deliver_audio(chat_id, url, title, SHEIKHS[si], '🔊 %s\n%s' % (SHEIKHS[si], title))
+    bump(chat_id, 'lessons')
+
+
+# ---------------------------------------------------------------- reminders
+def rem_view(chat_id):
+    lines = ['⏰ التذكيرات\n']
+    rows = []
+    for k, label in REM_KINDS:
+        on = get_setting(chat_id, 'rem_' + k + '_on', '1') == '1'
+        t = get_setting(chat_id, 'rem_' + k, REM_DEFAULT[k])
+        lines.append('%s %s — %s' % ('🟢' if on else '⚪️', label, t))
+        rows.append([btn(('🔔 %s' if on else '🔕 %s') % label, 'rem:toggle:%s' % k),
+                     btn('⏱ %s' % t, 'rem:set:%s' % k)])
+    lines.append('\nالتوقيت بتوقيت جهازك. اضغط على الوقت تغيّره.')
+    rows.append([btn('🏠 القائمة', 'menu')])
+    return '\n'.join(lines), kb(rows)
+
+
+def parse_time(t):
+    t = t.strip().translate(str.maketrans('٠١٢٣٤٥٦٧٨٩', '0123456789'))
+    t = t.replace('٫', ':').replace('.', ':')
+    m = re.match(r'^(\d{1,2})\s*[: ]\s*(\d{2})', t)
+    if m:
+        h, mi = int(m.group(1)), int(m.group(2))
+        if 0 <= h < 24 and 0 <= mi < 60:
+            return '%02d:%02d' % (h, mi)
+    return None
+
+
+# ---------------------------------------------------------------- handlers
+USER_STATE = {}
+
+
+def main_menu(chat_id, name=None):
+    hello = 'أهلاً بيك%s في بوت ميزان يومك 🌿\n\n' % (' يا ' + name if name else '')
+    send(chat_id, hello + 'اختار من القائمة تحت 👇', MAIN_MENU)
+
+
+def handle_text(chat_id, text, name=''):
+    st = USER_STATE.pop(chat_id, None)
+    t = text.strip()
+    if t.startswith('/start') or t.startswith('/menu'):
+        main_menu(chat_id, name)
+        return
+    if t.startswith('/help') or 'مساعدة' in t:
+        send(chat_id, 'اكتب /start ترجع للقائمة.\n\n• القرآن: اختار القارئ بعدين السورة، والصوت بييجي جوه تليجرام.\n• الدروس: اختار الشيخ بعدين السلسلة بعدين الحلقة.\n• التسبيح: اضغط الزرار وعدّ.\n• التذكيرات: حدد وقت لكل حاجة.\n\nلو حاجة مش شغالة قولي.', back_menu())
+        return
+    if st and st[0] == 'await_time':
+        v = parse_time(t)
+        if not v:
+            send(chat_id, 'الوقت مش واضح. ابعته كده: 05:30')
+            USER_STATE[chat_id] = st
+            return
+        set_setting(chat_id, 'rem_' + st[1], v)
+        set_setting(chat_id, 'rem_' + st[1] + '_on', '1')
+        txt, k = rem_view(chat_id)
+        send(chat_id, 'تم ✅\n\n' + txt, k)
+        return
+    if st and st[0] == 'await_reciter':
+        head, k = reciter_list(0, t)
+        send(chat_id, head, k)
+        return
+    if st and st[0] == 'await_sheikh':
+        q = t.strip()
+        try:
+            params = [('q', 'title:("%s") AND mediatype:audio' % q), ('fl[]', 'identifier'), ('fl[]', 'title'),
+                      ('fl[]', 'downloads'), ('rows', '12'), ('output', 'json'), ('sort[]', 'downloads desc')]
+            with urllib.request.urlopen('https://archive.org/advancedsearch.php?' + urllib.parse.urlencode(params), timeout=40) as r:
+                docs = json.loads(r.read().decode('utf-8'))['response']['docs']
+        except Exception as e:
+            send(chat_id, 'البحث مش شغال دلوقتي: %s' % e)
+            return
+        if not docs:
+            send(chat_id, 'ملقتش حاجة بالاسم ده.', back_menu())
+            return
+        key = 'بحث: ' + q
+        LESSONS[key] = [{'id': d['identifier'], 'title': d.get('title', ''), 'n': 0, 'dl': d.get('downloads', 0)} for d in docs]
+        if key not in SHEIKHS:
+            SHEIKHS.append(key)
+        si = SHEIKHS.index(key)
+        txt, k = series_list(si, 0)
+        send(chat_id, '🔍 نتيجة البحث عن: %s\n%s' % (q, txt), k)
+        return
+
+    if 'القرآن' in t:
+        head, k = reciter_list(0)
+        send(chat_id, head, k)
+    elif 'الدروس' in t or 'الخطب' in t or 'الخُطب' in t:
+        txt, k = sheikh_list()
+        send(chat_id, txt, k)
+    elif 'الصباح' in t:
+        start_azkar(chat_id, 'morning')
+    elif 'المساء' in t:
+        start_azkar(chat_id, 'evening')
+    elif 'النوم' in t:
+        start_azkar(chat_id, 'sleep')
+    elif 'التسبيح' in t:
+        txt, k = tasbih_view(chat_id)
+        send(chat_id, txt, k)
+    elif 'ورد' in t:
+        txt, k = wird_view(chat_id)
+        send(chat_id, txt, k)
+    elif 'تذكير' in t:
+        txt, k = rem_view(chat_id)
+        send(chat_id, txt, k)
+    elif 'فيديو' in t:
+        rows = [[btn(n, 'v:%d' % i)] for i, n in enumerate(SHEIKHS)]
+        send(chat_id, '🎬 دروس فيديو\nاختار الشيخ:', kb(rows + [[btn('🏠 القائمة', 'menu')]]))
+    else:
+        main_menu(chat_id, name)
+
+
+def handle_callback(cb):
+    chat_id = cb['message']['chat']['id']
+    msg_id = cb['message']['message_id']
+    data = cb.get('data', '')
+    api('answerCallbackQuery', callback_query_id=cb['id'])
+    if data == 'menu':
+        main_menu(chat_id)
+        return
+    if data == 'noop':
+        return
+    if data.startswith('au:'):
+        upload_pending(chat_id, data.split(':')[1])
+        return
+    if data.startswith('azk:'):
+        _, kind, i = data.split(':')
+        if kind == 'done':
+            kk = 'wird_' + i
+            if not get_count(chat_id, kk):
+                bump(chat_id, kk)
+            edit(chat_id, msg_id, '✅ تم بحمد الله. اتسجل في ورد اليوم كمان.', back_menu())
+            return
+        i = int(i)
+        edit(chat_id, msg_id, azkar_text(kind, i), azkar_kb(kind, i))
+        return
+    if data.startswith('tsb:'):
+        act = data.split(':')[1]
+        if act == '+1':
+            n = bump(chat_id, 'tasbih')
+            if n == 33:
+                send(chat_id, '٣٣ ✅')
+            if n == 100:
+                send(chat_id, '١٠٠ ✅')
+        else:
+            c = db()
+            c.execute('DELETE FROM counter WHERE chat_id=? AND day=? AND key=?', (chat_id, today(), 'tasbih'))
+            c.commit()
+            c.close()
+        txt, k = tasbih_view(chat_id)
+        edit(chat_id, msg_id, txt, k)
+        return
+    if data.startswith('wird:'):
+        parts = data.split(':')
+        if parts[1] == 'do':
+            kk = 'wird_' + parts[2]
+            if get_count(chat_id, kk):
+                c = db()
+                c.execute('DELETE FROM counter WHERE chat_id=? AND day=? AND key=?', (chat_id, today(), kk))
+                c.commit()
+                c.close()
+            else:
+                bump(chat_id, kk)
+        txt, k = wird_view(chat_id)
+        edit(chat_id, msg_id, txt, k)
+        return
+    if data.startswith('q:'):
+        parts = data.split(':')
+        if parts[1] == 'list':
+            head, k = reciter_list(0)
+            edit(chat_id, msg_id, head, k)
+        elif parts[1] == 'find':
+            USER_STATE[chat_id] = ('await_reciter',)
+            edit(chat_id, msg_id, '🔍 اكتب اسم القارئ (مثلاً: المنشاوي):', back_menu())
+        elif parts[1] == 'rp':
+            head, k = reciter_list(int(parts[2]))
+            edit(chat_id, msg_id, head, k)
+        elif parts[1] == 'r':
+            ridx = int(parts[2])
+            r = RECITERS[ridx]
+            if len(r['moshaf']) == 1:
+                USER_STATE[chat_id] = ('reciter_moshaf', ridx, 0)
+                txt, k = surah_list(ridx, 0)
+                edit(chat_id, msg_id, '📖 %s — %s\n%s' % (r['name'], r['moshaf'][0]['name'], txt), k)
+            else:
+                rows = [[btn(m['name'], 'q:m:%d:%d' % (ridx, mi))] for mi, m in enumerate(r['moshaf'])]
+                rows.append([btn('🔙 القراء', 'q:list')])
+                edit(chat_id, msg_id, '📖 %s\nاختار الرواية:' % r['name'], kb(rows))
+        elif parts[1] == 'm':
+            ridx, mi = int(parts[2]), int(parts[3])
+            r = RECITERS[ridx]
+            USER_STATE[chat_id] = ('reciter_moshaf', ridx, mi)
+            txt, k = surah_list(ridx, 0)
+            edit(chat_id, msg_id, '📖 %s — %s\n%s' % (r['name'], r['moshaf'][mi]['name'], txt), k)
+        elif parts[1] == 'sp':
+            ridx, page = int(parts[2]), int(parts[3])
+            txt, k = surah_list(ridx, page)
+            edit(chat_id, msg_id, txt, k)
+        elif parts[1] == 's':
+            ridx, sn = int(parts[2]), int(parts[3])
+            r = RECITERS[ridx]
+            mi = 0
+            st = USER_STATE.get(chat_id)
+            if st and st[0] == 'reciter_moshaf' and st[1] == ridx:
+                mi = st[2]
+            m = r['moshaf'][mi]
+            s = SURAHS[sn - 1]
+            url = '%s%03d.mp3' % (m['server'], sn)
+            deliver_audio(chat_id, url, 'سورة %s' % s['name'], r['name'], '📖 سورة %s — %s\n%s' % (s['name'], r['name'], m['name']))
+        return
+    if data.startswith('l:'):
+        parts = data.split(':')
+        if parts[1] == 'list':
+            txt, k = sheikh_list()
+            edit(chat_id, msg_id, txt, k)
+        elif parts[1] == 'search':
+            USER_STATE[chat_id] = ('await_sheikh',)
+            edit(chat_id, msg_id, '🔍 اكتب اسم الشيخ أو اسم السلسلة:', back_menu())
+        elif parts[1] == 's':
+            si = int(parts[2])
+            txt, k = series_list(si, 0)
+            edit(chat_id, msg_id, txt, k)
+        elif parts[1] == 'sp':
+            si, page = int(parts[2]), int(parts[3])
+            txt, k = series_list(si, page)
+            edit(chat_id, msg_id, txt, k)
+        elif parts[1] == 'i':
+            si, ii = int(parts[2]), int(parts[3])
+            send(chat_id, '⏳ بجيب حلقات السلسلة...')
+            txt, k = files_view(si, ii, 0)
+            send(chat_id, txt, k)
+        elif parts[1] == 'fp':
+            si, ii, page = int(parts[2]), int(parts[3]), int(parts[4])
+            txt, k = files_view(si, ii, page)
+            edit(chat_id, msg_id, txt, k)
+        elif parts[1] == 'p':
+            si, ii, fi = int(parts[2]), int(parts[3]), int(parts[4])
+            play_file(chat_id, si, ii, fi)
+        return
+    if data.startswith('v:'):
+        si = int(data.split(':')[1])
+        name = SHEIKHS[si]
+        vs = VIDEOS.get(name, [])
+        if not vs:
+            send(chat_id, 'مفيش فيديو محفوظ للشيخ ده، بس ده بحث يوتيوب:\nhttps://www.youtube.com/results?search_query=' + urllib.parse.quote(name))
+            return
+        send(chat_id, '🎬 %s — %d فيديو' % (name, len(vs)))
+        for v in vs[:8]:
+            api('sendMessage', chat_id=chat_id, text='https://youtu.be/%s' % v['id'], disable_web_page_preview=False)
+        return
+    if data.startswith('rem:'):
+        parts = data.split(':')
+        if parts[1] == 'toggle':
+            k = parts[2]
+            cur = get_setting(chat_id, 'rem_' + k + '_on', '1')
+            set_setting(chat_id, 'rem_' + k + '_on', '0' if cur == '1' else '1')
+        elif parts[1] == 'set':
+            k = parts[2]
+            USER_STATE[chat_id] = ('await_time', k)
+            edit(chat_id, msg_id, '⏱ ابعتلي وقت %s كده: 05:30' % dict(REM_KINDS)[k], back_menu())
+            return
+        txt, k = rem_view(chat_id)
+        edit(chat_id, msg_id, txt, k)
+        return
+
+
+# ---------------------------------------------------------------- scheduler
+def _mins(hhmm):
+    try:
+        h, m = hhmm.split(':')
+        return int(h) * 60 + int(m)
+    except Exception:
+        return -1
+
+
+def scheduler():
+    while True:
+        try:
+            now_dt = datetime.datetime.now()
+            now = now_dt.strftime('%H:%M')
+            now_m = now_dt.hour * 60 + now_dt.minute
+            c = db()
+            users = [r['chat_id'] for r in c.execute('SELECT chat_id FROM users')]
+            c.close()
+            for ch in users:
+                for kind, label in REM_KINDS:
+                    if get_setting(ch, 'rem_' + kind + '_on', '1') != '1':
+                        continue
+                    target = _mins(get_setting(ch, 'rem_' + kind, REM_DEFAULT[kind]))
+                    if target < 0:
+                        continue
+                    # بيتبعت في وقته، أو متأخر لو البوت كان واقف (لحد ٤٥ دقيقة)
+                    if not (0 <= now_m - target <= 45):
+                        continue
+                    c = db()
+                    r = c.execute('SELECT 1 FROM sent WHERE chat_id=? AND day=? AND key=?', (ch, today(), kind)).fetchone()
+                    if r:
+                        c.close()
+                        continue
+                    c.execute('INSERT INTO sent VALUES(?,?,?)', (ch, today(), kind))
+                    c.commit()
+                    c.close()
+                    if kind == 'morning':
+                        send(ch, '🌅 وقت أذكار الصباح.', kb([[btn('ابدأ الأذكار', 'azk:morning:0')]]))
+                    elif kind == 'evening':
+                        send(ch, '🌙 وقت أذكار المساء.', kb([[btn('ابدأ الأذكار', 'azk:evening:0')]]))
+                    elif kind == 'wird':
+                        t, k = wird_view(ch)
+                        send(ch, '📋 تذكير ورد اليوم:\n\n' + t, k)
+                    elif kind == 'lesson':
+                        send(ch, '🔊 فاضل درس النهارده. اختار شيخك.', kb([[btn('الدروس', 'l:list')]]))
+        except Exception:
+            traceback.print_exc()
+        time.sleep(30)
+
+
+# ---------------------------------------------------------------- main loop
+def main():
+    init_db()
+    me = api('getMe')
+    print('شغال باسم: @%s' % (me.get('result', {}).get('username', '?')), flush=True)
+    threading.Thread(target=scheduler, daemon=True).start()
+    deadline = time.time() + int(os.environ.get('MAX_RUN_MINUTES', '0')) * 60 if os.environ.get('MAX_RUN_MINUTES') else None
+    offset = int(get_setting(0, 'offset', '0') or 0)
+    while True:
+        if deadline and time.time() > deadline:
+            print('خلصت المدة المسموحة، بقفل بهدوء.', flush=True)
+            return
+        try:
+            r = api('getUpdates', offset=offset, timeout=50, allowed_updates=['message', 'callback_query'])
+            if not r.get('ok'):
+                time.sleep(3)
+                continue
+            for u in r.get('result', []):
+                offset = u['update_id'] + 1
+                set_setting(0, 'offset', offset)
+                try:
+                    if 'message' in u:
+                        m = u['message']
+                        ch = m['chat']['id']
+                        name = m.get('from', {}).get('first_name', '')
+                        c = db()
+                        c.execute('INSERT OR IGNORE INTO users VALUES(?,?,?)', (ch, name, datetime.datetime.now().isoformat()))
+                        c.commit()
+                        c.close()
+                        if 'text' in m:
+                            handle_text(ch, m['text'], name)
+                    elif 'callback_query' in u:
+                        handle_callback(u['callback_query'])
+                except Exception:
+                    traceback.print_exc()
+        except Exception:
+            traceback.print_exc()
+            time.sleep(3)
+
+
+if __name__ == '__main__':
+    main()
