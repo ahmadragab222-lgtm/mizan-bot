@@ -1,7 +1,7 @@
 name: watchdog
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '*/10 * * * *'
   workflow_dispatch: {}
 
 permissions:
@@ -11,9 +11,9 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 6
     steps:
-      - name: restart the bot only if it is really down
+      - name: restart the bot only if nobody is polling telegram
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -26,23 +26,18 @@ jobs:
           repo = os.environ['REPO']
           bot_token = os.environ['TELEGRAM_BOT_TOKEN']
 
-          def gh(url, data=None):
-              req = urllib.request.Request(url, data=data, method='POST' if data else 'GET',
+          def gh(url, data=None, method=None):
+              req = urllib.request.Request(url, data=data,
+                                           method=method or ('POST' if data else 'GET'),
                                            headers={'Authorization': 'Bearer ' + token,
                                                     'Accept': 'application/vnd.github+json',
                                                     'Content-Type': 'application/json',
                                                     'User-Agent': 'watchdog'})
-              with urllib.request.urlopen(req, timeout=30) as r:
-                  return r.read().decode()
-
-          runs = json.loads(gh('https://api.github.com/repos/%s/actions/runs?per_page=10' % repo))
-          active = [r['id'] for r in runs.get('workflow_runs', [])
-                    if r.get('path') == '.github/workflows/bot.yml'
-                    and r.get('status') in ('in_progress', 'queued')]
-          print('active bot runs:', active)
-          if active:
-              print('a bot run exists -> nothing to do')
-              raise SystemExit(0)
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as r:
+                      return r.read().decode()
+              except urllib.error.HTTPError as e:
+                  return e.read().decode()
 
           def polling():
               try:
@@ -51,19 +46,30 @@ jobs:
                       body = r.read().decode()
               except urllib.error.HTTPError as e:
                   body = e.read().decode()
-              print('telegram:', body[:140])
+              print('telegram:', body[:120])
               return '409' in body
 
           if polling():
-              print('alive: another getUpdates is open')
+              print('alive: a bot instance holds getUpdates')
               raise SystemExit(0)
           time.sleep(20)
           if polling():
               print('alive on retry')
               raise SystemExit(0)
 
-          print('nobody polling -> restarting bot')
-          out = gh('https://api.github.com/repos/%s/actions/workflows/bot.yml/dispatches' % repo,
-                   data=json.dumps({'ref': 'main'}).encode())
-          print('dispatch ok')
+          # مفيش حد بيسحب الرسايل — لو فيه تشغيل "شغال" بس واقف، نقفله الأول
+          runs = json.loads(gh('https://api.github.com/repos/%s/actions/runs?per_page=10' % repo))
+          active = [r['id'] for r in runs.get('workflow_runs', [])
+                    if r.get('path') == '.github/workflows/bot.yml'
+                    and r.get('status') in ('in_progress', 'queued')]
+          print('stale bot runs:', active)
+          for rid in active:
+              print('cancel', rid, gh('https://api.github.com/repos/%s/actions/runs/%s/cancel' % (repo, rid),
+                                      data=b'{}', method='POST')[:80])
+          if active:
+              time.sleep(25)
+
+          print('restarting bot')
+          print(gh('https://api.github.com/repos/%s/actions/workflows/bot.yml/dispatches' % repo,
+                   data=json.dumps({'ref': 'main'}).encode())[:200])
           EOF
