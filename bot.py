@@ -24,7 +24,15 @@ RECITERS = load('reciters.json')
 LESSONS  = load('lessons.json')
 VIDEOS   = load('videos.json')
 
-SHEIKHS = list(LESSONS.keys())
+try:
+    FQ = json.load(open(os.path.join(DATA, 'faqieh.json'), encoding='utf-8'))
+except Exception:
+    FQ = []
+FQ_BY_NAME = {x['name']: x for x in FQ}
+SHEIKHS = [x['name'] for x in FQ] if FQ else []
+for _n in LESSONS.keys():
+    if _n not in SHEIKHS:
+        SHEIKHS.append(_n)
 MAX_URL_AUDIO = 20 * 1024 * 1024      # تليجرام بيسحب من لينك لحد 20 ميجا
 MAX_UPLOAD    = 50 * 1024 * 1024      # أقصى ملف يبعته البوت نفسه
 ALLOW_UPLOAD  = os.environ.get('MIZAN_UPLOAD_BIG', '1') == '1'
@@ -1300,7 +1308,77 @@ def surah_list(ridx, page=0):
 
 
 # ---------------------------------------------------------------- lessons
-def sheikh_list():
+def fq_playlists(sid):
+    """سلاسل الشيخ من فقيه (مع كاش)."""
+    key = 'fqp:%d' % sid
+    v = cache_get(key)
+    if v is not None:
+        return v
+    out = []
+    page = 1
+    while page <= 8:
+        try:
+            d = fq_get('/playlists?speaker_id=%d&per_page=100&page=%d' % (sid, page))
+        except Exception:
+            break
+        for it in d.get('data') or []:
+            n = it.get('media_count') or it.get('media_count_total') or it.get('media_count_label') or 0
+            try:
+                n = int(n)
+            except Exception:
+                n = 0
+            out.append({'id': it['id'], 'title': it.get('title') or '', 'n': n})
+        pg = d.get('pagination') or {}
+        if not pg.get('next_page'):
+            break
+        page = pg['next_page']
+    cache_set(key, out)
+    return out
+
+
+def fq_media(pid):
+    """حلقات السلسلة من فقيه: اسم + لينك صوت شغال (مع كاش)."""
+    key = 'fqm:%d' % pid
+    v = cache_get(key)
+    if v is not None:
+        return v
+    out = []
+    page = 1
+    while page <= 12:
+        try:
+            d = fq_get('/media?playlist_id=%d&per_page=100&page=%d' % (pid, page))
+        except Exception:
+            break
+        for it in d.get('data') or []:
+            u = it.get('audio_url')
+            if not u:
+                continue
+            out.append({'t': it.get('title') or '', 'u': u, 'd': it.get('duration') or 0})
+        pg = d.get('pagination') or {}
+        if not pg.get('next_page'):
+            break
+        page = pg['next_page']
+    cache_set(key, out)
+    return out
+
+
+def sheikh_list(page=0):
+    per = 8
+    chunk = SHEIKHS[page * per:(page + 1) * per]
+    rows = [[btn(n[:60], 'l:s:%d' % SHEIKHS.index(n))] for n in chunk]
+    nav = []
+    if page > 0:
+        nav.append(btn('⬅️', 'l:lp:%d' % (page - 1)))
+    nav.append(btn('%s/%s' % (_ar_num(page + 1), _ar_num(max(1, (len(SHEIKHS) + per - 1) // per))), 'noop'))
+    if (page + 1) * per < len(SHEIKHS):
+        nav.append(btn('➡️', 'l:lp:%d' % (page + 1)))
+    rows.append(nav)
+    rows.append([btn('🔍 ابحث عن شيخ', 'l:search')])
+    rows.append([btn('🏠 القائمة', 'menu')])
+    return '🔊 الدروس والخُطب\nعدد المشايخ: %s — اختار الشيخ:' % _ar_num(len(SHEIKHS)), kb(rows)
+
+
+def sheikh_list_old():
     rows = [[btn(n, 'l:s:%d' % i)] for i, n in enumerate(SHEIKHS)]
     rows.append([btn('🔍 ابحث عن شيخ أو سلسلة', 'l:search')])
     rows.append([btn('🏠 القائمة', 'menu')])
@@ -1331,7 +1409,28 @@ def _ep_name(fname, series_title, idx):
 
 
 def series_list(si, page=0):
-    items = LESSONS[SHEIKHS[si]]
+    name = SHEIKHS[si]
+    if name in FQ_BY_NAME:
+        items = fq_playlists(FQ_BY_NAME[name]['id'])
+        if items:
+            per = 6
+            chunk = items[page * per:(page + 1) * per]
+            rows = []
+            for x in chunk:
+                t = (x['title'] or '')[:50] + ('…' if len(x['title'] or '') > 50 else '')
+                if x.get('n'):
+                    t += ' (%s)' % _ar_num(x['n'])
+                rows.append([btn(t, 'l:i:%d:%d' % (si, items.index(x)))])
+            nav = []
+            if page > 0:
+                nav.append(btn('⬅️', 'l:sp:%d:%d' % (si, page - 1)))
+            nav.append(btn('%s/%s' % (_ar_num(page + 1), _ar_num(max(1, (len(items) + per - 1) // per))), 'noop'))
+            if (page + 1) * per < len(items):
+                nav.append(btn('➡️', 'l:sp:%d:%d' % (si, page + 1)))
+            rows.append(nav)
+            rows.append([btn('🔙 المشايخ', 'l:list'), btn('🏠 القائمة', 'menu')])
+            return '🔊 %s\nعدد السلاسل: %s — اختار السلسلة:' % (name, _ar_num(len(items))), kb(rows)
+    items = LESSONS.get(name, [])
     per = 6
     chunk = items[page * per:(page + 1) * per]
     rows = []
@@ -1370,6 +1469,28 @@ def series_files(si, ii):
 
 
 def files_view(si, ii, page=0):
+    name = SHEIKHS[si]
+    if name in FQ_BY_NAME:
+        pls = fq_playlists(FQ_BY_NAME[name]['id'])
+        if ii < len(pls):
+            pl = pls[ii]
+            eps = fq_media(pl['id'])
+            if eps:
+                per = 8
+                chunk = eps[page * per:(page + 1) * per]
+                rows = []
+                for x in chunk:
+                    t = (x['t'] or '')[:52] + ('…' if len(x['t'] or '') > 52 else '')
+                    rows.append([btn(t, 'l:p:%d:%d:%d' % (si, ii, eps.index(x)))])
+                nav = []
+                if page > 0:
+                    nav.append(btn('⬅️', 'l:fp:%d:%d:%d' % (si, ii, page - 1)))
+                nav.append(btn('%s/%s' % (_ar_num(page + 1), _ar_num((len(eps) + per - 1) // per)), 'noop'))
+                if (page + 1) * per < len(eps):
+                    nav.append(btn('➡️', 'l:fp:%d:%d:%d' % (si, ii, page + 1)))
+                rows.append(nav)
+                rows.append([btn('🔙 السلاسل', 'l:s:%d' % si), btn('🏠 القائمة', 'menu')])
+                return '🔊 %s\nعدد الحلقات: %s' % ((pl['title'] or '')[:70], _ar_num(len(eps))), kb(rows)
     files = series_files(si, ii)
     if not files:
         return 'مفيش ملفات صوتية في السلسلة دي.', kb([[btn('🔙 رجوع', 'l:s:%d' % si)], [btn('🏠 القائمة', 'menu')]])
@@ -1392,6 +1513,17 @@ def files_view(si, ii, page=0):
 
 
 def play_file(chat_id, si, ii, fi):
+    name = SHEIKHS[si]
+    if name in FQ_BY_NAME:
+        pls = fq_playlists(FQ_BY_NAME[name]['id'])
+        if ii < len(pls):
+            eps = fq_media(pls[ii]['id'])
+            if fi < len(eps):
+                e = eps[fi]
+                deliver_audio(chat_id, e['u'], (e['t'] or '')[:80], name,
+                              '🔊 %s\n%s' % (name, (e['t'] or '')[:80]))
+                bump(chat_id, 'lessons')
+                return
     files = series_files(si, ii)
     if fi >= len(files):
         send(chat_id, 'الملف مش موجود.')
@@ -1708,6 +1840,9 @@ def handle_callback(cb):
         parts = data.split(':')
         if parts[1] == 'list':
             txt, k = sheikh_list()
+            edit(chat_id, msg_id, txt, k)
+        elif parts[1] == 'lp':
+            txt, k = sheikh_list(int(parts[2]))
             edit(chat_id, msg_id, txt, k)
         elif parts[1] == 'search':
             state_set(chat_id, ['await_sheikh'])
