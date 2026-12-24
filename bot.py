@@ -793,6 +793,174 @@ def _start_secs(url):
     return total
 
 
+FAQIEH = 'https://faqieh.com/api/v1'
+_ASR_MODEL = [None]
+
+
+def fq_get(path, timeout=25):
+    """طلب لـ faqieh مع احترام Retry-After."""
+    for attempt in range(3):
+        try:
+            req = urllib.request.Request(FAQIEH + path, headers={'User-Agent': 'Mozilla/5.0'})
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return json.loads(r.read().decode('utf-8'))
+        except urllib.error.HTTPError as e:
+            if e.code == 429:
+                try:
+                    wait = int(e.headers.get('Retry-After') or 5)
+                except Exception:
+                    wait = 5
+                time.sleep(min(wait, 30))
+                continue
+            return None
+        except Exception:
+            time.sleep(2)
+    return None
+
+
+def fq_speaker(name):
+    """اسم الشيخ → id في faqieh."""
+    d = fq_get('/search?q=' + urllib.parse.quote(name))
+    for s in ((d or {}).get('data') or {}).get('speakers', {}).get('results', []) or []:
+        if _norm(s.get('name', '')) == _norm(name) or _norm(name) in _norm(s.get('name', '')):
+            return s.get('id'), s.get('name')
+    return None, None
+
+
+def fq_search(q):
+    d = fq_get('/search?q=' + urllib.parse.quote(q))
+    return ((d or {}).get('data') or {}).get('transcripts', {}).get('results', []) or []
+
+
+def fq_media(mid):
+    d = fq_get('/media/%s' % mid)
+    return (d or {}).get('data')
+
+
+def fq_media_of_speaker(sid, q):
+    d = fq_get('/media?speaker_id=%s&q=%s' % (sid, urllib.parse.quote(q)))
+    return [m.get('id') for m in ((d or {}).get('data') or [])]
+
+
+def asr_text(path):
+    """تفريغ صوت المقطع بـ faster-whisper (لو متاح)."""
+    try:
+        from faster_whisper import WhisperModel
+    except Exception:
+        return ''
+    try:
+        if _ASR_MODEL[0] is None:
+            _ASR_MODEL[0] = WhisperModel('base', device='cpu', compute_type='int8')
+        segs, _info = _ASR_MODEL[0].transcribe(path, language='ar', beam_size=1)
+        return ' '.join(s.text.strip() for s in segs)
+    except Exception:
+        return ''
+
+
+def fq_phrases(text, n=10):
+    words = re.sub(r'[^\u0600-\u06FF\s]', ' ', text or '').split()
+    out, i = [], 0
+    while i < len(words) - 5 and len(out) < n * 3:
+        chunk = words[i:i + 7]
+        strong = len([w for w in chunk if len(w) > 3 and w not in AR_STOP and w not in GENERIC_TALK])
+        if strong >= 4:
+            out.append(' '.join(chunk))
+            i += 7
+        else:
+            i += 2
+    return out[:n]
+
+
+def fq_match(meta, path):
+    """يدوّر على الدرس الكامل في faqieh بمطابقة كلام المقطع."""
+    text = asr_text(path)
+    if not text:
+        return None, 'مفيش تفريغ صوت'
+    up = meta.get('uploader', '') or ''
+    names = [up]
+    for pre in ('محبي الشيخ ', 'محب الشيخ ', 'صفحة ', 'قناة '):
+        if up.startswith(pre):
+            names.append(up[len(pre):])
+    # اسم الشيخ من العنوان لو الصفحة مش باسمه
+    m = re.search(r'(?:الشيخ|للشيخ|الشيخ/|د\.?)\s+([\u0600-\u06FF]+(?:\s+[\u0600-\u06FF]+)?)',
+                  (meta.get('title') or ''))
+    if m:
+        names.append(m.group(1))
+    sid = sname = None
+    for nm in names:
+        nm = nm.strip()
+        if not nm:
+            continue
+        sid, sname = fq_speaker(nm)
+        if sid:
+            break
+    votes = {}
+    for p in fq_phrases(text):
+        for t in fq_search(p)[:4]:
+            m = re.search(r'/media/(\d+)\?t=([\d.]+)', t.get('url') or '')
+            if not m:
+                continue
+            votes.setdefault(int(m.group(1)), []).append(float(m.group(2)))
+        time.sleep(1)
+    clip_dur = meta.get('dur') or 0
+    ranked = sorted(votes.items(), key=lambda x: -len(x[1]))
+    need_hits = 2 if sid else 3
+    for mid, ts in ranked[:4]:
+        if len(ts) < need_hits:
+            continue
+        ts = sorted(ts)
+        if (ts[-1] - ts[0]) > max(3 * (clip_dur or 60), 240):
+            continue
+        md = fq_media(mid)
+        if not md or (md.get('duration') or 0) < 600:
+            continue
+        if sid and md.get('title'):
+            if mid not in fq_media_of_speaker(sid, md['title'][:60]):
+                continue
+        return {'id': mid, 'title': md.get('title'), 'dur': md.get('duration_label'),
+                'url': '%s?t=%d' % (md.get('url'), int(ts[0])), 'ts': int(ts[0]),
+                'audio': md.get('audio_url'), 'source': md.get('source_url'),
+                'speaker': sname or up, 'hits': len(ts)}, ''
+    return None, 'مفيش تطابق واثق'
+
+
+MAX_AUDIO = 45 * 1024 * 1024
+
+
+def send_video_path(chat_id, path, caption, kb=None):
+    try:
+        with open(path, 'rb') as f:
+            content = f.read()
+    except Exception:
+        return False
+    r = api('sendVideo', files={'video': (os.path.basename(path), content, 'video/mp4')},
+            timeout=300, chat_id=chat_id, caption=caption[:1000], supports_streaming=True,
+            reply_markup=kb)
+    dlog('sendVideo ok=%s %s' % (r.get('ok'), r.get('description', '')))
+    return bool(r.get('ok'))
+
+
+def send_audio_url(chat_id, url, caption):
+    """بينزّل صوت الحلقة ويبعته (لو مش أكبر من الحد)."""
+    try:
+        req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+        with urllib.request.urlopen(req, timeout=240) as r:
+            content = r.read(MAX_AUDIO + 1)
+    except Exception as e:
+        dlog('audio dl failed %s' % e)
+        return False
+    if len(content) > MAX_AUDIO:
+        dlog('audio too big %s' % len(content))
+        return False
+    r = api('sendAudio', files={'audio': ('lesson.webm', content, 'audio/webm')},
+            timeout=300, chat_id=chat_id, caption=caption[:900])
+    if not r.get('ok'):
+        r = api('sendDocument', files={'document': ('lesson.webm', content, 'audio/webm')},
+                timeout=300, chat_id=chat_id, caption=caption[:900])
+    dlog('sendAudio ok=%s %s' % (r.get('ok'), r.get('description', '')))
+    return bool(r.get('ok'))
+
+
 def handle_link(chat_id, text):
     """أي لينك → نقراه ونبعت نفس الفيديو: ملف جوه تليجرام لو ينفع، أو اللينك بنفس اللحظة."""
     url = text.strip()
@@ -869,7 +1037,23 @@ def handle_link(chat_id, text):
         return
 
     dlog('meta title=%r dur=%s' % (title[:50], dur))
-    if send_video(chat_id, url, head, kb_main):
+    path = dl_video(url)
+    lesson, why = None, ''
+    if path:
+        try:
+            lesson, why = fq_match(meta or {}, path)
+        except Exception as e:
+            lesson, why = None, str(e)[:80]
+        dlog('fq_match -> %s (%s)' % ((lesson or {}).get('id'), why))
+    ok = send_video_path(chat_id, path, head, kb_main) if path else False
+    if lesson:
+        send(chat_id, '\n'.join(['📚 الدرس الكامل: %s' % (lesson['title'] or '')[:90],
+                                 'الشيخ: %s' % lesson['speaker'],
+                                 'من الدقيقة %s' % _fmt(lesson['ts']),
+                                 lesson['url']]), kb_main)
+        if lesson.get('audio'):
+            send_audio_url(chat_id, lesson['audio'], 'صوت الدرس: %s' % (lesson['title'] or '')[:80])
+    if ok:
         if start_sec:
             link = url if re.search(r'[?&#](?:t|start)=', url) else '%s%st=%d' % (
                 url, '&' if '?' in url else '?', start_sec)
