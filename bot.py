@@ -1511,7 +1511,6 @@ def main():
                 continue
             for u in r.get('result', []):
                 offset = u['update_id'] + 1
-                set_setting(0, 'offset', offset)
                 try:
                     if 'message' in u:
                         m = u['message']
@@ -1527,6 +1526,8 @@ def main():
                         handle_callback(u['callback_query'])
                 except Exception:
                     traceback.print_exc()
+                # نسجّل إننا خلّصنا الرسالة بعد ما نعالجها، مش قبلها
+                set_setting(0, 'offset', offset)
         except Exception:
             traceback.print_exc()
             time.sleep(3)
