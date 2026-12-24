@@ -1411,20 +1411,81 @@ def state_clear(chat_id):
     c.close()
 
 
+STOP_NAMES = {'شيخ', 'د', 'دكتور', 'فضيله', 'فضيلة', 'الشیخ', 'الشيخ', 'المهندس', 'مهندس'}
+
+
+def _ar_norm(t):
+    """توحيد الحروف العربية: همزات، تاء مربوطة، ياء، تشكيل، تطويل، و«ال» في الأول."""
+    t = (t or '').strip()
+    t = re.sub(r'[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]', '', t)
+    t = (t.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ٱ', 'ا')
+          .replace('ى', 'ي').replace('ئ', 'ي').replace('ؤ', 'و').replace('ة', 'ه'))
+    t = re.sub(r'[^\w\s]', ' ', t)
+    parts = []
+    for w in re.split(r'\s+', t):
+        if not w:
+            continue
+        if w.startswith('ال') and len(w) > 3:
+            w = w[2:]
+        if w in STOP_NAMES:
+            continue
+        parts.append(w)
+    return ' '.join(parts)
+
+
+def _sheikh_rank(name, q):
+    """قد إيه الاسم ده قريب من اللي المستخدم كتبه (١٠٠ = مطابق تمامًا)."""
+    n, qq = _ar_norm(name), _ar_norm(q)
+    if not qq or not n:
+        return 0
+    if n == qq:
+        return 100
+    if n.startswith(qq) or qq.startswith(n):
+        return 88
+    if qq in n:
+        return 80
+    nt, qt = set(n.split()), set(qq.split())
+    if qt and qt <= nt:
+        return 76
+    common = qt & nt
+    if common:
+        return 60 + int(10 * len(common) / max(len(qt), 1))
+    if any(t in n for t in qt):
+        return 55
+    import difflib
+    r = difflib.SequenceMatcher(None, n, qq).ratio()
+    return int(r * 50) if r >= 0.6 else 0
+
+
 def search_sheikh(chat_id, q):
-    """بحث في أرشيف الإنترنت عن شيخ/سلسلة وعرض النتيجة."""
-    q = q.strip()
+    """بحث عن شيخ بالاسم: مطابقة عربية مرنة الأول، وبعدها أرشيف الإنترنت لو مفيش."""
+    q = (q or '').strip()
+    ranked = sorted(((_sheikh_rank(n, q), i) for i, n in enumerate(SHEIKHS) if not n.startswith('بحث: ')), reverse=True)
+    hits = [(s, i) for s, i in ranked if s >= 50][:8]
+    if hits:
+        rows = [[btn(SHEIKHS[i], 'l:s:%d' % i)] for s, i in hits]
+        rows.append([btn('🏠 القائمة', 'menu')])
+        head = '🔍 «%s» — ده اللي عندي:' % q if len(hits) == 1 else '🔍 «%s» — أقرب %d:' % (q, len(hits))
+        send(chat_id, head, kb(rows))
+        return
+    close = [(s, i) for s, i in ranked if s > 0][:3] or [(0, i) for i in range(min(4, len(ranked)))]
+    tail = ('\n\nأقرب الأسماء اللي عندي: ' + '، '.join(SHEIKHS[i] for s, i in close)) if close else ''
     try:
         params = [('q', 'title:("%s") AND mediatype:audio' % q), ('fl[]', 'identifier'), ('fl[]', 'title'),
                   ('fl[]', 'downloads'), ('rows', '12'), ('output', 'json'), ('sort[]', 'downloads desc')]
         with urllib.request.urlopen('https://archive.org/advancedsearch.php?' + urllib.parse.urlencode(params), timeout=40) as r:
             docs = json.loads(r.read().decode('utf-8'))['response']['docs']
     except Exception as e:
-        send(chat_id, 'البحث مش شغال دلوقتي: %s' % e)
+        rows = [[btn(SHEIKHS[i], 'l:s:%d' % i)] for s, i in close]
+        rows.append([btn('🔊 قايمة المشايخ', 'l:list')])
+        rows.append([btn('🏠 القائمة', 'menu')])
+        send(chat_id, 'ملقتش شيخ بالاسم «%s».%s' % (q, tail), kb(rows))
         return
     if not docs:
-        send(chat_id, 'ملقتش حاجة بالاسم "%s".\nجرّب تكتب جزء من الاسم، أو اختار من قايمة المشايخ.' % q,
-             kb([[btn('🔊 قايمة المشايخ', 'l:list')], [btn('🏠 القائمة', 'menu')]]))
+        rows = [[btn(SHEIKHS[i], 'l:s:%d' % i)] for s, i in close]
+        rows.append([btn('🔊 قايمة المشايخ', 'l:list')])
+        rows.append([btn('🏠 القائمة', 'menu')])
+        send(chat_id, 'ملقتش شيخ بالاسم «%s».%s' % (q, tail), kb(rows))
         return
     key = 'بحث: ' + q
     LESSONS[key] = [{'id': d['identifier'], 'title': d.get('title', ''), 'n': 0, 'dl': d.get('downloads', 0)} for d in docs]
@@ -1432,7 +1493,7 @@ def search_sheikh(chat_id, q):
         SHEIKHS.append(key)
     si = SHEIKHS.index(key)
     txt, k = series_list(si, 0)
-    send(chat_id, '🔍 نتيجة البحث عن: %s\n%s' % (q, txt), k)
+    send(chat_id, '🔍 نتيجة البحث عن: %s%s\n%s' % (q, tail, txt), k)
 
 
 def main_menu(chat_id, name=None):
