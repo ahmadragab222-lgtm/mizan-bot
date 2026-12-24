@@ -1,0 +1,34 @@
+name: probe6
+on:
+  workflow_dispatch: {}
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: install
+        run: pip install --quiet -U yt-dlp faster-whisper av 2>&1 | tail -3
+      - name: versions and asr
+        run: |
+          python3 - <<'EOF'
+          import av, traceback, subprocess, time
+          print('av', av.__version__)
+          import faster_whisper
+          print('fw ok')
+          subprocess.run(['yt-dlp','--no-warnings','-f','worst[ext=mp4]/worst','-o','/tmp/c.mp4',
+                          'https://www.facebook.com/share/r/1AEzuxGFvT/'], timeout=120)
+          t0=time.time()
+          try:
+              from faster_whisper import WhisperModel
+              m = WhisperModel('base', device='cpu', compute_type='int8')
+              segs,_ = m.transcribe('/tmp/c.mp4', language='ar', beam_size=1)
+              txt=' '.join(s.text.strip() for s in segs)
+              print('TRANSCRIPT:', txt[:250])
+              print('took', round(time.time()-t0,1))
+          except Exception:
+              print('ASR FAILED'); traceback.print_exc()
+          EOF
