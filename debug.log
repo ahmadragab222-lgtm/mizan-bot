@@ -51,3 +51,5 @@
 21:01:22 api error getUpdates Conflict: terminated by other getUpdates request; make sure that only one bot instance is running
 21:01:30 api error getUpdates Conflict: terminated by other getUpdates request; make sure that only one bot instance is running
 21:01:37 api error getUpdates Conflict: terminated by other getUpdates request; make sure that only one bot instance is running
+21:26:30 api error getUpdates Conflict: terminated by other getUpdates request; make sure that only one bot instance is running
+21:26:40 api error getUpdates Conflict: terminated by other getUpdates request; make sure that only one bot instance is running
