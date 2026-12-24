@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """بوت ميزان يومك على تليجرام - يعمل على ويندوز أو لينكس، من غير أي مكتبات خارجية."""
-import json, os, re, sys, time, sqlite3, threading, urllib.request, urllib.parse, datetime, traceback, html as htmllib, subprocess
+import json, os, re, sys, time, sqlite3, threading, urllib.request, urllib.parse, datetime, traceback, html as htmllib, subprocess, tempfile
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(BASE, 'data')
@@ -80,8 +80,10 @@ def _multipart(fields, files):
         if isinstance(v, (dict, list)):
             v = json.dumps(v, ensure_ascii=False)
         out.append(('--%s\r\nContent-Disposition: form-data; name="%s"\r\n\r\n%s\r\n' % (b, k, v)).encode('utf-8'))
-    for k, (fn, content) in files.items():
-        out.append(('--%s\r\nContent-Disposition: form-data; name="%s"; filename="%s"\r\nContent-Type: audio/mpeg\r\n\r\n' % (b, k, fn)).encode('utf-8'))
+    for k, v in files.items():
+        fn, content = v[0], v[1]
+        mime = v[2] if len(v) > 2 else 'audio/mpeg'
+        out.append(('--%s\r\nContent-Disposition: form-data; name="%s"; filename="%s"\r\nContent-Type: %s\r\n\r\n' % (b, k, fn, mime)).encode('utf-8'))
         out.append(content)
         out.append(b'\r\n')
     out.append(('--%s--\r\n' % b).encode('utf-8'))
@@ -379,6 +381,11 @@ def yt_playlist(plid, limit=25):
 AR_STOP = {'الحلقة', 'حلقة', 'السلسلة', 'سلسلة', 'الدرس', 'درس', 'كاملة', 'كامل', 'من', 'في', 'على', 'عن',
            'مع', 'الشيخ', 'الشيخ', 'جزء', 'الجزء', 'مقطع', 'كليب', 'جديد', 'جديدة'}
 
+# كلام متكرر في كل فيديوهات السلسلة — مش بيفرّق درس عن درس
+GENERIC_TALK = {'شرح', 'اسماء', 'الله', 'الحسني', 'اسم', 'محاضره', 'خطبه', 'كلمه', 'لقاء', 'برنامج',
+                'وقفه', 'سلسله', 'حلقه', 'درس', 'دروس', 'الدرس', 'الحلقه', 'كامل', 'كامله', 'جزء',
+                'للشيخ', 'الشيخ', 'ش'}
+
 
 def _norm(t):
     t = re.sub(r'[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]', '', t or '')
@@ -519,8 +526,18 @@ def find_full_episode(chat_id, title, channel, own_dur, own_id=None, desc=''):
     cands = yt_search(q, 15)
     if desc:
         cands += yt_search((core + ' ' + desc[:80] + ' ' + channel).strip(), 8)
-    core_words = _words(core)
+    # اسم الشيخ لو مكتوب في العنوان/الوصف: "| الشيخ أمجد سمير"
+    _m = re.search(r'(?:الشيخ|للشيخ|د\.?)\s+([\u0600-\u06FF]+(?:\s+[\u0600-\u06FF]+)?)',
+                   (title or '') + ' ' + (desc or ''))
+    sh_words = _words(_m.group(1)) if _m else set()
+    core_clean = core
+    if _m:
+        core_clean = core.replace(_m.group(0), ' ')
+    core_clean = re.sub(r'(?:^|\s)(?:الشيخ|للشيخ)(?:\s|$)', ' ', core_clean)
+    core_words = _words(core_clean) or _words(core)
     ch_words = _words(channel)
+    # كلام السلسلة الثابت + اسم الشيخ/القناة مش بيفرّق درس عن درس
+    dist_words = core_words - GENERIC_TALK - ch_words
     seen = set()
     scored = []
     for c in cands:
@@ -535,8 +552,16 @@ def find_full_episode(chat_id, title, channel, own_dur, own_id=None, desc=''):
         cand_words = _words(c['title'])
         cch = _words(c.get('channel', ''))
         ch_sim = (len(ch_words & cch) / float(len(ch_words))) if ch_words else 0.0
+        # أو اسم الشيخ نفسه في قناة الفيديو أو عنوانه
+        if sh_words:
+            hit = len(sh_words & (cch | cand_words))
+            if hit >= min(2, len(sh_words)):
+                ch_sim = max(ch_sim, 0.6)
         shared = core_words & cand_words
         exact_phrase = bool(core) and (_norm(core) in _norm(c['title']))
+        # لازم كلمة مميزة من عنوان الدرس تكون في عنوان الفيديو (مش كلام السلسلة)
+        if dist_words and not (dist_words & cand_words) and not exact_phrase:
+            continue
         # شرط أساسي: المتحدث نفسه (أو العنوان كامل حرفيًا)
         if not (ch_sim >= 0.5 or exact_phrase):
             continue
@@ -600,8 +625,61 @@ def ytdlp_meta(url):
         return None
 
 
+MAX_VIDEO = 48 * 1024 * 1024          # حد أمان لرفع الفيديو لتليجرام
+
+
+def dl_video(url):
+    """بينزّل الفيديو بـ yt-dlp (جودة صغيرة). بيرجع مسار الملف أو None."""
+    d = os.path.join(tempfile.gettempdir(), 'mizan_vid')
+    try:
+        os.makedirs(d, exist_ok=True)
+        for f in os.listdir(d):
+            try:
+                os.remove(os.path.join(d, f))
+            except Exception:
+                pass
+    except Exception:
+        return None
+    fmts = ('best[height<=360][ext=mp4]/best[height<=360]/worst[ext=mp4]/worst',
+            'worst[ext=mp4]/worst')
+    for fmt in fmts:
+        try:
+            subprocess.run(['yt-dlp', '--no-warnings', '--no-playlist', '--socket-timeout', '20',
+                            '--max-filesize', str(MAX_VIDEO), '-f', fmt,
+                            '-o', os.path.join(d, 'v_%(id)s.%(ext)s'), url],
+                           capture_output=True, text=True, timeout=300)
+        except Exception:
+            continue
+        got = [os.path.join(d, f) for f in os.listdir(d)]
+        got = [f for f in got if os.path.getsize(f) <= MAX_VIDEO]
+        if got:
+            got.sort(key=os.path.getsize, reverse=True)
+            return got[0]
+    return None
+
+
+def send_video(chat_id, url, caption, kb=None):
+    """بينزّل الفيديو ويبعته جوه تليجرام. بيرجع True لو اتبعت."""
+    path = dl_video(url)
+    if not path:
+        return False
+    try:
+        with open(path, 'rb') as f:
+            content = f.read()
+    except Exception:
+        return False
+    r = api('sendVideo', files={'video': (os.path.basename(path), content, 'video/mp4')},
+            timeout=300, chat_id=chat_id, caption=caption[:1000], supports_streaming=True,
+            reply_markup=kb)
+    try:
+        os.remove(path)
+    except Exception:
+        pass
+    return bool(r.get('ok'))
+
+
 def handle_link(chat_id, text):
-    """أي لينك → الحلقة الكاملة لنفس الدرس."""
+    """أي لينك → الحلقة الكاملة لنفس الدرس، والفيديو جوه تليجرام لو ينفع."""
     url = text.strip()
     low = url.lower()
     is_yt = 'youtu' in low
@@ -652,25 +730,37 @@ def handle_link(chat_id, text):
         head += '\nالقناة: %s' % channel
 
     if res is None:
-        if own_id:
-            lines = [head, '', 'ملقتش نسخة تانية أطول لنفس الدرس. ده الفيديو اللي بعتّه:',
-                     'https://youtu.be/%s' % own_id]
-        else:
-            lines = [head, '', 'ملقتش نسخة كاملة لنفس الدرس — مش هبعتلك فيديو تاني وأقولك هو.',
-                     'ده اللينك اللي بعتّه زي ما هو:\n%s' % url]
+        # مش لاقي نفس الدرس: نبعت المقطع اللي بعتّه هو نفسه جوه تليجرام
+        own_url = ('https://youtu.be/%s' % own_id) if own_id else url
+        kb1 = kb([[btn('🔊 الدروس والخُطب', 'l:list')], [btn('🏠 القائمة', 'menu')]])
+        sent = send_video(chat_id, own_url,
+                          head + '\n\nملقتش نسخة كاملة لنفس الدرس — ده المقطع اللي بعتّه زي ما هو.')
+        lines = []
+        if not sent:
+            lines = [head, '']
+            if own_id:
+                lines += ['ملقتش نسخة تانية أطول لنفس الدرس. ده الفيديو اللي بعتّه:', own_url]
+            else:
+                lines += ['ملقتش نسخة كاملة لنفس الدرس — مش هبعتلك فيديو تاني وأقولك هو.',
+                          'ده اللينك اللي بعتّه زي ما هو:\n%s' % url]
         if alts:
-            lines.append('\nفيديوهات تانية لنفس الشيخ (مش نفس الدرس):')
+            lines.append(('' if lines else 'فيديوهات تانية لنفس الشيخ (مش نفس الدرس):'))
             for a in alts[:3]:
                 lines.append('• %s (%s)\nhttps://youtu.be/%s' % (a['title'][:55], a['dur'], a['id']))
-        else:
+        elif not sent:
             lines.append('لو تعرف اسم الدرس أو السلسلة ابعتهولي وأنا أدوّرلك.')
-        send(chat_id, '\n'.join(lines), kb([[btn('🔊 الدروس والخُطب', 'l:list')], [btn('🏠 القائمة', 'menu')]]))
+        if lines:
+            send(chat_id, '\n'.join(lines), kb1)
         return
 
     if res.get('already'):
+        own_url = ('https://youtu.be/%s' % own_id) if own_id else url
+        cap = head + '\n\nده الفيديو اللي بعتّه — وهو الحلقة الكاملة بالفعل%s.' % ((' (%s)' % _fmt(own_dur)) if own_dur else '')
+        if send_video(chat_id, own_url, cap, kb([[btn('🏠 القائمة', 'menu')]])):
+            return
         lines = [head, '', 'الفيديو اللي بعتّه هو الحلقة الكاملة بالفعل%s.' % ((' (%s)' % _fmt(own_dur)) if own_dur else '')]
         if own_id:
-            lines.append('https://youtu.be/%s' % own_id)
+            lines.append(own_url)
         if alts:
             lines.append('\nحلقات قريبة منه:')
             for a in alts[:2]:
@@ -679,10 +769,19 @@ def handle_link(chat_id, text):
         return
 
     c = res['c']
-    lines = [head, '',
-             'الحلقة الكاملة (%s) — تطابق %d%%:' % (c['dur'], int(min(0.99, res['sim']) * 100)),
-             'https://youtu.be/%s' % c['id'],
+    vurl = 'https://youtu.be/%s' % c['id']
+    cap = head + '\n\nالحلقة الكاملة لنفس الدرس (%s).' % c['dur']
+    if send_video(chat_id, vurl, cap, kb([[btn('🔊 الدروس والخُطب', 'l:list')], [btn('🏠 القائمة', 'menu')]])):
+        return
+    lines = [head, '']
+    if res['sim'] >= 0.5:
+        lines.append('الحلقة الكاملة (%s) — تطابق %d%%:' % (c['dur'], int(min(0.99, res['sim']) * 100)))
+    else:
+        lines.append('الحلقة الكاملة لنفس الدرس (%s):' % c['dur'])
+    lines += [
+             vurl,
              '— %s' % c['title'][:80]]
+    lines.append('\n(مقدرتش أرفع الفيديو جوه تليجرام — حجمه أكبر من الحد أو الموقع رافض التحميل.)')
     if alts:
         lines.append('\nلو مش هي، فيه كمان:')
         for a in alts[:2]:
