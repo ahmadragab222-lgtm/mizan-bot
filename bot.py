@@ -705,8 +705,9 @@ def ytdlp_meta(url):
         title = re.sub(r'\s*[|\-–]\s*$', '', re.sub(r'\s+', ' ', title)).strip(' |-–')
         # عنوان فاضي أو كلام دعائي/إعلاني → نجيب نص الدرس من الوصف
         JUNK = ('تم إنشاء هذه الفيديوهات', 'صفحة محبين', 'غير رسمية', 'قناته الرسمية', 'تابعونا',
-                'اشترك', 'مشاهدة', 'تفاعل', 'views', 'reactions')
-        if any(j in title for j in JUNK) or len(_words(title)) < 2:
+                'اشترك', 'مشاهدة', 'تفاعل', 'views', 'reactions', 'on reels', 'reels',
+                'استكشاف مقاطع', 'facebook watch', 'watch')
+        if any(j in title.lower() for j in JUNK) or len(_words(title)) < 2:
             body = re.sub(r'https?://\S+', ' ', full_desc)
             body = re.sub(r'#\S+', ' ', body)
             body = re.sub(r'[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF]', ' ', body)
@@ -876,6 +877,12 @@ def fq_match(meta, path):
     text = asr_text(path)
     if not text:
         return None, 'مفيش تفريغ صوت'
+    heard = ''
+    for sent in re.split(r'[\u061F\?!\.]', text):
+        if len(_words(sent)) >= 3:
+            heard = sent.strip()[:80]
+            break
+    heard = heard or text[:80]
     up = meta.get('uploader', '') or ''
     names = [up]
     for pre in ('محبي الشيخ ', 'محب الشيخ ', 'صفحة ', 'قناة '):
@@ -925,8 +932,8 @@ def fq_match(meta, path):
         return {'id': mid, 'title': md.get('title'), 'dur': md.get('duration_label'),
                 'url': '%s?t=%d' % (md.get('url'), int(ts[0])), 'ts': int(ts[0]),
                 'audio': md.get('audio_url'), 'source': md.get('source_url'),
-                'speaker': sname or up, 'hits': len(ts)}, ''
-    return None, 'مفيش تطابق واثق'
+                'speaker': sname or up, 'hits': len(ts), 'heard': heard}, ''
+    return {'heard': heard}, 'مفيش تطابق واثق'
 
 
 MAX_AUDIO = 45 * 1024 * 1024
@@ -964,6 +971,18 @@ def send_audio_url(chat_id, url, caption):
                 timeout=300, chat_id=chat_id, caption=caption[:900])
     dlog('sendAudio ok=%s %s' % (r.get('ok'), r.get('description', '')))
     return bool(r.get('ok'))
+
+
+def _junk_title(t):
+    """عنوان مش عنوان: 'on Reels' وأخواتها."""
+    if not t:
+        return True
+    low = t.lower().strip()
+    for j in ('on reels', 'reels', 'استكشاف مقاطع', 'facebook watch', 'تم إنشاء هذه الفيديوهات',
+              'صفحة محبين', 'watch'):
+        if j in low:
+            return True
+    return len(_words(t)) < 2 and not any('\u0600' <= ch <= '\u06FF' for ch in t)
 
 
 def handle_link(chat_id, text):
@@ -1005,17 +1024,30 @@ def handle_link(chat_id, text):
             channel = meta.get('uploader', '')
             desc = meta.get('desc', '')
             dur = meta.get('dur', 0)
-        if not title or _generic_meta(title):
+        first_title = title
+        if not title or _generic_meta(title) or _junk_title(title):
             if 'tiktok.com' in low:
-                title, channel = tiktok_title(url)
+                t2, c2 = tiktok_title(url)
             elif 'instagram.com' in low:
-                title, channel = instagram_title(url)
+                t2, c2 = instagram_title(url)
             elif 'facebook.com' in low or 'fb.watch' in low:
                 t2, c2 = fb_title(url)
-                title = _clean_title(t2)
+            else:
+                t2, c2 = page_title(url), ''
+            t2 = _clean_title(t2 or '')
+            if t2 and not _junk_title(t2) and not _generic_meta(t2):
+                title = t2
                 channel = channel or c2
             else:
-                title = page_title(url)
+                title = first_title
+        if title and _junk_title(title):
+            t3 = _clean_title(page_title(url) or '')
+            if t3 and not _junk_title(t3) and not _generic_meta(t3):
+                title = t3
+            elif desc and not _junk_title(desc):
+                title = desc[:90]
+            else:
+                title = first_title
         if not title or _generic_meta(title):
             send(chat_id, 'لينك %s ده مش قادر أقراه (بيحتاج تسجيل دخول أو الفيديو مش عام).\nابعتلي اسم الدرس أو اسم الشيخ وأنا أدوّرلك عليه.' % _platform(url),
                  kb_main)
@@ -1050,8 +1082,16 @@ def handle_link(chat_id, text):
         except Exception as e:
             lesson, why = None, str(e)[:80]
         dlog('fq_match -> %s (%s)' % ((lesson or {}).get('id'), why))
+    if (lesson or {}).get('heard') and _junk_title(title):
+        title = lesson['heard']
+        head = '🎬 %s' % title[:120]
+        if channel:
+            head += '\nالقناة: %s' % channel
+        if dur:
+            head += '\nالطول: %s' % _fmt(dur)
+        dlog('title from transcript: %r' % title[:60])
     ok = send_video_path(chat_id, path, head, kb_main) if path else False
-    if lesson:
+    if lesson and lesson.get('id'):
         send(chat_id, '\n'.join(['📚 الدرس الكامل: %s' % (lesson['title'] or '')[:90],
                                  'الشيخ: %s' % lesson['speaker'],
                                  'من الدقيقة %s' % _fmt(lesson['ts']),
