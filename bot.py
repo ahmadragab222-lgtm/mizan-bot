@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """بوت ميزان يومك على تليجرام - يعمل على ويندوز أو لينكس، من غير أي مكتبات خارجية."""
-import json, os, re, sys, time, sqlite3, threading, urllib.request, urllib.parse, datetime, traceback
+import json, os, re, sys, time, sqlite3, threading, urllib.request, urllib.parse, datetime, traceback, html as htmllib
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(BASE, 'data')
@@ -268,6 +268,287 @@ def upload_pending(chat_id, pid):
         if os.path.exists(tmp):
             os.remove(tmp)
         note_drop(chat_id, note)
+
+
+# ---------------------------------------------------------------- youtube links
+YT_UA = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36',
+         'Accept-Language': 'ar,en;q=0.8'}
+
+
+def http_get(url, timeout=30):
+    with urllib.request.urlopen(urllib.request.Request(url, headers=YT_UA), timeout=timeout) as r:
+        return r.read().decode('utf-8', 'ignore')
+
+
+def yt_ids(url):
+    """يرجّع (video_id, playlist_id) من أي لينك يوتيوب."""
+    m = re.search(r'(?:youtu\.be/|youtube\.com/(?:watch\?(?:.*?&)?v=|shorts/|live/|embed/|v/))([A-Za-z0-9_-]{11})', url)
+    vid = m.group(1) if m else None
+    pm = re.search(r'[?&]list=([A-Za-z0-9_-]+)', url)
+    return vid, (pm.group(1) if pm else None)
+
+
+def _ytdata(html):
+    m = re.search(r'var ytInitialData\s*=\s*(\{.*?\});</script>', html, re.S)
+    if not m:
+        return None
+    try:
+        return json.loads(m.group(1))
+    except Exception:
+        return None
+
+
+def _walk(obj, key, out):
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if k == key and isinstance(v, dict):
+                out.append(v)
+            _walk(v, key, out)
+    elif isinstance(obj, list):
+        for v in obj:
+            _walk(v, key, out)
+
+
+def _txt(node):
+    if not node:
+        return ''
+    if isinstance(node.get('simpleText'), str):
+        return node['simpleText']
+    return ''.join(r.get('text', '') for r in (node.get('runs') or []))
+
+
+def _secs(d):
+    try:
+        parts = [int(x) for x in str(d).split(':')]
+        s = 0
+        for p in parts:
+            s = s * 60 + p
+        return s
+    except Exception:
+        return 0
+
+
+def yt_info(vid):
+    try:
+        u = 'https://www.youtube.com/oembed?format=json&url=' + urllib.parse.quote('https://youtu.be/' + vid)
+        return json.loads(http_get(u, 20))
+    except Exception:
+        return None
+
+
+def yt_search(q, limit=10):
+    try:
+        html = http_get('https://www.youtube.com/results?hl=ar&search_query=' + urllib.parse.quote(q))
+        data = _ytdata(html)
+        out = []
+        _walk(data, 'videoRenderer', out)
+        res = []
+        for r in out:
+            v = r.get('videoId')
+            if not v:
+                continue
+            res.append({'id': v, 'title': _txt(r.get('title')), 'dur': _txt(r.get('lengthText')),
+                        'channel': _txt((r.get('ownerText') or {}))})
+            if len(res) >= limit:
+                break
+        return res
+    except Exception:
+        return []
+
+
+def yt_playlist(plid, limit=25):
+    try:
+        html = http_get('https://www.youtube.com/playlist?hl=ar&list=' + plid)
+        data = _ytdata(html)
+        out = []
+        _walk(data, 'playlistVideoRenderer', out)
+        items = []
+        for r in out:
+            v = r.get('videoId')
+            if not v:
+                continue
+            items.append({'id': v, 'title': _txt(r.get('title')), 'dur': _txt(r.get('lengthText'))})
+            if len(items) >= limit:
+                break
+        total = len(out)
+        return items, total
+    except Exception:
+        return [], 0
+
+
+AR_STOP = {'الحلقة', 'حلقة', 'السلسلة', 'سلسلة', 'الدرس', 'درس', 'كاملة', 'كامل', 'من', 'في', 'على', 'عن',
+           'مع', 'الشيخ', 'الشيخ', 'جزء', 'الجزء', 'مقطع', 'كليب', 'جديد', 'جديدة'}
+
+
+def _norm(t):
+    t = re.sub(r'[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]', '', t or '')
+    t = t.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي').replace('ة', 'ه')
+    t = re.sub(r'[^\w\s]', ' ', t)
+    return t
+
+
+def _words(t):
+    out = set()
+    for w in _norm(t).split():
+        if len(w) < 2 or w in AR_STOP:
+            continue
+        out.add(w)
+    return out
+
+
+def _nums(t):
+    return set(re.findall(r'\d{1,4}', (t or '')[:80]))
+
+
+def _sim(a, b):
+    A, B = _words(a), _words(b)
+    if not A or not B:
+        return 0.0
+    return len(A & B) / float(len(A | B))
+
+
+def yt_duration(vid):
+    try:
+        html = http_get('https://www.youtube.com/watch?hl=ar&v=' + vid, 25)
+        m = re.search(r'"lengthSeconds":"(\d+)"', html)
+        return int(m.group(1)) if m else 0
+    except Exception:
+        return 0
+
+
+def fb_title(url):
+    """يحاول يقرأ عنوان فيديو فيسبوك."""
+    try:
+        u = 'https://www.facebook.com/plugins/video/oembed.json/?url=' + urllib.parse.quote(url, safe='')
+        d = json.loads(http_get(u, 20))
+        if d.get('title'):
+            return htmllib.unescape(d['title']), htmllib.unescape(d.get('author_name', ''))
+    except Exception:
+        pass
+    try:
+        html = http_get(url, 25)
+        m = re.search(r'<meta[^>]+property="og:title"[^>]+content="([^"]+)"', html) or \
+            re.search(r'<meta[^>]+content="([^"]+)"[^>]+property="og:title"', html)
+        if m:
+            return htmllib.unescape(m.group(1)), ''
+    except Exception:
+        pass
+    return None, ''
+
+
+def find_full_episode(chat_id, title, channel, own_dur, own_id=None):
+    """يدور على الحلقة الكاملة لنفس الدرس: نفس القناة + نفس العنوان + الأطول."""
+    q = re.sub(r'^[\d\s\-\|.]+', '', title or '').strip() or title
+    cands = yt_search(q, 15)
+    ch_norm = _norm(channel)
+    scored = []
+    own_from_search = 0
+    for c in cands:
+        if own_id and c['id'] == own_id:
+            own_from_search = _secs(c['dur'])
+            continue
+        qn, cn = _nums(title), _nums(c['title'])
+        if qn and cn and not (qn & cn):
+            continue
+        sim = _sim(title, c['title'])
+        same_ch = bool(ch_norm) and (_norm(c.get('channel', '')) in ch_norm or ch_norm in _norm(c.get('channel', '')))
+        score = sim + (0.35 if same_ch else 0.0)
+        scored.append({'sim': sim, 'same_ch': same_ch, 'dur': _secs(c['dur']), 'c': c})
+    scored.sort(key=lambda x: (x['score'] if 'score' in x else x['sim'] + (0.35 if x['same_ch'] else 0), x['dur']), reverse=True)
+    for x in scored:
+        x['score'] = x['sim'] + (0.35 if x['same_ch'] else 0.0)
+    own_dur = own_dur or own_from_search
+    good = [x for x in scored if x['score'] >= 0.45 and x['sim'] >= 0.3]
+    good.sort(key=lambda x: (x['dur'] * (0.4 + x['score'])), reverse=True)
+    alts = [x['c'] for x in good[:3]]
+    if not good:
+        return None, alts
+    best = good[0]
+    # لو اللي اتبعت طويل (>20 دقيقة) ومفيش بديل أطول بكتير على نفس القناة → يبقى هو الكامل
+    if own_dur >= 1200 and best['dur'] <= own_dur * 1.25:
+        return {'already': True, 'c': None}, alts
+    if own_dur and best['dur'] and own_dur >= best['dur'] * 0.85:
+        return {'already': True, 'c': None}, alts
+    return {'already': False, 'c': best['c'], 'dur': best['dur'], 'sim': best['score']}, alts
+
+
+def handle_link(chat_id, text):
+    """لينك يوتيوب/فيسبوك → الحلقة الكاملة لنفس الدرس."""
+    url = text.strip()
+    low = url.lower()
+    is_yt = 'youtu' in low
+    is_fb = 'facebook.com' in low or 'fb.watch' in low
+    if not (is_yt or is_fb):
+        send(chat_id, 'اللينك ده مش من يوتيوب ولا فيسبوك.\nابعتلي لينك مقطع من يوتيوب أو فيسبوك وأنا أدوّرلك على الحلقة الكاملة.',
+             kb([[btn('🔊 الدروس والخُطب', 'l:list')], [btn('🏠 القائمة', 'menu')]]))
+        return
+
+    send(chat_id, '⏳ بدوّر على الحلقة الكاملة...')
+    title, channel, own_dur, own_id = '', '', 0, None
+    if is_yt:
+        vid, _plid = yt_ids(url)
+        if not vid:
+            send(chat_id, 'مش قادر أفهم اللينك ده. تأكد إنه لينك فيديو من يوتيوب.')
+            return
+        info = yt_info(vid)
+        if not info:
+            send(chat_id, 'مقدرتش أقرأ الفيديو ده — يمكن محذوف أو خاص.\nجرّب تبعتلي لينك تاني.',
+                 kb([[btn('🏠 القائمة', 'menu')]]))
+            return
+        title = info.get('title', '')
+        channel = info.get('author_name', '')
+        own_id = vid
+        own_dur = yt_duration(vid)
+    else:
+        title, channel = fb_title(url)
+        bad = (not title) or ('استكشاف' in title) or ('فيسبوك' in title) or ('Facebook' in title) or len(_words(title)) < 3
+        if bad:
+            send(chat_id, 'فيديو فيسبوك ده مش قادر أقراه (غالبًا محتاج تسجيل دخول أو مش عام).\nابعتلي اسم الدرس أو اسم الشيخ وأنا أدوّرلك على الحلقة الكاملة على يوتيوب.',
+                 kb([[btn('🔊 الدروس والخُطب', 'l:list')], [btn('🏠 القائمة', 'menu')]]))
+            return
+
+    res, alts = find_full_episode(chat_id, title, channel, own_dur, own_id)
+    head = '🎬 الدرس: %s' % title[:90]
+    if channel:
+        head += '\nالقناة: %s' % channel
+
+    if res is None:
+        lines = [head, '', 'ملقتش نسخة كاملة متأكد منها لنفس الدرس.']
+        if alts:
+            lines.append('أقرب حاجات لقيتها (مش متأكد إنها هي):')
+            for a in alts[:3]:
+                lines.append('• %s (%s)\nhttps://youtu.be/%s' % (a['title'][:55], a['dur'], a['id']))
+        elif own_id:
+            lines.append('ده اللينك اللي بعتّه:\nhttps://youtu.be/%s' % own_id)
+        send(chat_id, '\n'.join(lines), kb([[btn('🏠 القائمة', 'menu')]]))
+        return
+
+    if res.get('already'):
+        lines = [head, '', 'الفيديو اللي بعتّه هو الحلقة الكاملة بالفعل%s.' % ((' (%s)' % _fmt(own_dur)) if own_dur else ''),
+                 'https://youtu.be/%s' % own_id]
+        if alts:
+            lines.append('\nحلقات قريبة منه:')
+            for a in alts[:2]:
+                lines.append('• %s (%s)\nhttps://youtu.be/%s' % (a['title'][:50], a['dur'], a['id']))
+        send(chat_id, '\n'.join(lines), kb([[btn('🏠 القائمة', 'menu')]]))
+        return
+
+    c = res['c']
+    lines = [head, '',
+             'الحلقة الكاملة (%s) — تطابق %d%%:' % (c['dur'], int(res['sim'] * 100)),
+             'https://youtu.be/%s' % c['id'],
+             '— %s' % c['title'][:80]]
+    if alts:
+        lines.append('\nلو مش هي، فيه كمان:')
+        for a in alts[:2]:
+            lines.append('• %s (%s)\nhttps://youtu.be/%s' % (a['title'][:50], a['dur'], a['id']))
+    send(chat_id, '\n'.join(lines), kb([[btn('🔊 الدروس والخُطب', 'l:list')], [btn('🏠 القائمة', 'menu')]]))
+
+
+def _fmt(sec):
+    sec = int(sec or 0)
+    h, m = sec // 3600, (sec % 3600) // 60
+    return ('%d:%02d:%02d' % (h, m, sec % 60)) if h else ('%d:%02d' % (m, sec % 60))
 
 
 # ---------------------------------------------------------------- storage
@@ -573,7 +854,44 @@ def parse_time(t):
 
 
 # ---------------------------------------------------------------- handlers
-USER_STATE = {}
+def state_get(chat_id):
+    raw = get_setting(chat_id, 'state')
+    return json.loads(raw) if raw else None
+
+
+def state_set(chat_id, val):
+    set_setting(chat_id, 'state', json.dumps(val, ensure_ascii=False))
+
+
+def state_clear(chat_id):
+    c = db()
+    c.execute("DELETE FROM setting WHERE chat_id=? AND key='state'", (chat_id,))
+    c.commit()
+    c.close()
+
+
+def search_sheikh(chat_id, q):
+    """بحث في أرشيف الإنترنت عن شيخ/سلسلة وعرض النتيجة."""
+    q = q.strip()
+    try:
+        params = [('q', 'title:("%s") AND mediatype:audio' % q), ('fl[]', 'identifier'), ('fl[]', 'title'),
+                  ('fl[]', 'downloads'), ('rows', '12'), ('output', 'json'), ('sort[]', 'downloads desc')]
+        with urllib.request.urlopen('https://archive.org/advancedsearch.php?' + urllib.parse.urlencode(params), timeout=40) as r:
+            docs = json.loads(r.read().decode('utf-8'))['response']['docs']
+    except Exception as e:
+        send(chat_id, 'البحث مش شغال دلوقتي: %s' % e)
+        return
+    if not docs:
+        send(chat_id, 'ملقتش حاجة بالاسم "%s".\nجرّب تكتب جزء من الاسم، أو اختار من قايمة المشايخ.' % q,
+             kb([[btn('🔊 قايمة المشايخ', 'l:list')], [btn('🏠 القائمة', 'menu')]]))
+        return
+    key = 'بحث: ' + q
+    LESSONS[key] = [{'id': d['identifier'], 'title': d.get('title', ''), 'n': 0, 'dl': d.get('downloads', 0)} for d in docs]
+    if key not in SHEIKHS:
+        SHEIKHS.append(key)
+    si = SHEIKHS.index(key)
+    txt, k = series_list(si, 0)
+    send(chat_id, '🔍 نتيجة البحث عن: %s\n%s' % (q, txt), k)
 
 
 def main_menu(chat_id, name=None):
@@ -582,19 +900,23 @@ def main_menu(chat_id, name=None):
 
 
 def handle_text(chat_id, text, name=''):
-    st = USER_STATE.pop(chat_id, None)
+    st = state_get(chat_id)
+    state_clear(chat_id)
     t = text.strip()
     if t.startswith('/start') or t.startswith('/menu'):
         main_menu(chat_id, name)
         return
     if t.startswith('/help') or 'مساعدة' in t:
-        send(chat_id, 'اكتب /start ترجع للقائمة.\n\n• القرآن: اختار القارئ بعدين السورة، والصوت بييجي جوه تليجرام.\n• الدروس: اختار الشيخ بعدين السلسلة بعدين الحلقة.\n• التسبيح: اضغط الزرار وعدّ.\n• التذكيرات: حدد وقت لكل حاجة.\n\nلو حاجة مش شغالة قولي.', back_menu())
+        send(chat_id, 'اكتب /start ترجع للقائمة.\n\n• القرآن: اختار القارئ بعدين السورة، والصوت بييجي جوه تليجرام.\n• الدروس: اختار الشيخ بعدين السلسلة بعدين الحلقة.\n• التسبيح: اضغط الزرار وعدّ.\n• التذكيرات: حدد وقت لكل حاجة.\n\nابعتلي أي لينك يوتيوب وأنا أطلعلك الدرس الكامل أو السلسلة كلها.', back_menu())
+        return
+    if 'http://' in t or 'https://' in t:
+        handle_link(chat_id, t)
         return
     if st and st[0] == 'await_time':
         v = parse_time(t)
         if not v:
             send(chat_id, 'الوقت مش واضح. ابعته كده: 05:30')
-            USER_STATE[chat_id] = st
+            state_set(chat_id, st)
             return
         set_setting(chat_id, 'rem_' + st[1], v)
         set_setting(chat_id, 'rem_' + st[1] + '_on', '1')
@@ -606,25 +928,13 @@ def handle_text(chat_id, text, name=''):
         send(chat_id, head, k)
         return
     if st and st[0] == 'await_sheikh':
-        q = t.strip()
-        try:
-            params = [('q', 'title:("%s") AND mediatype:audio' % q), ('fl[]', 'identifier'), ('fl[]', 'title'),
-                      ('fl[]', 'downloads'), ('rows', '12'), ('output', 'json'), ('sort[]', 'downloads desc')]
-            with urllib.request.urlopen('https://archive.org/advancedsearch.php?' + urllib.parse.urlencode(params), timeout=40) as r:
-                docs = json.loads(r.read().decode('utf-8'))['response']['docs']
-        except Exception as e:
-            send(chat_id, 'البحث مش شغال دلوقتي: %s' % e)
-            return
-        if not docs:
-            send(chat_id, 'ملقتش حاجة بالاسم ده.', back_menu())
-            return
-        key = 'بحث: ' + q
-        LESSONS[key] = [{'id': d['identifier'], 'title': d.get('title', ''), 'n': 0, 'dl': d.get('downloads', 0)} for d in docs]
-        if key not in SHEIKHS:
-            SHEIKHS.append(key)
-        si = SHEIKHS.index(key)
-        txt, k = series_list(si, 0)
-        send(chat_id, '🔍 نتيجة البحث عن: %s\n%s' % (q, txt), k)
+        search_sheikh(chat_id, t)
+        return
+    if t in ('السلام عليكم', 'سلام عليكم', 'ازيك', 'إزيك', 'صباح الخير', 'مساء الخير', 'ها', 'تمام'):
+        send(chat_id, 'وعليكم السلام 🌿 اختار من القائمة، أو اكتب اسم شيخ وأنا أدور عليه.', MAIN_MENU)
+        return
+    if t.startswith('/'):
+        main_menu(chat_id, name)
         return
 
     if 'القرآن' in t:
@@ -652,7 +962,10 @@ def handle_text(chat_id, text, name=''):
         rows = [[btn(n, 'v:%d' % i)] for i, n in enumerate(SHEIKHS)]
         send(chat_id, '🎬 دروس فيديو\nاختار الشيخ:', kb(rows + [[btn('🏠 القائمة', 'menu')]]))
     else:
-        main_menu(chat_id, name)
+        if len(t) >= 3:
+            search_sheikh(chat_id, t)
+        else:
+            send(chat_id, 'مش فاهم. اختار من القائمة تحت، أو اكتب اسم شيخ وأنا أدور عليه.', MAIN_MENU)
 
 
 def handle_callback(cb):
@@ -715,7 +1028,7 @@ def handle_callback(cb):
             head, k = reciter_list(0)
             edit(chat_id, msg_id, head, k)
         elif parts[1] == 'find':
-            USER_STATE[chat_id] = ('await_reciter',)
+            state_set(chat_id, ['await_reciter'])
             edit(chat_id, msg_id, '🔍 اكتب اسم القارئ (مثلاً: المنشاوي):', back_menu())
         elif parts[1] == 'rp':
             head, k = reciter_list(int(parts[2]))
@@ -724,7 +1037,7 @@ def handle_callback(cb):
             ridx = int(parts[2])
             r = RECITERS[ridx]
             if len(r['moshaf']) == 1:
-                USER_STATE[chat_id] = ('reciter_moshaf', ridx, 0)
+                state_set(chat_id, ['reciter_moshaf', ridx, 0])
                 txt, k = surah_list(ridx, 0)
                 edit(chat_id, msg_id, '📖 %s — %s\n%s' % (r['name'], r['moshaf'][0]['name'], txt), k)
             else:
@@ -734,7 +1047,7 @@ def handle_callback(cb):
         elif parts[1] == 'm':
             ridx, mi = int(parts[2]), int(parts[3])
             r = RECITERS[ridx]
-            USER_STATE[chat_id] = ('reciter_moshaf', ridx, mi)
+            state_set(chat_id, ['reciter_moshaf', ridx, mi])
             txt, k = surah_list(ridx, 0)
             edit(chat_id, msg_id, '📖 %s — %s\n%s' % (r['name'], r['moshaf'][mi]['name'], txt), k)
         elif parts[1] == 'sp':
@@ -745,7 +1058,7 @@ def handle_callback(cb):
             ridx, sn = int(parts[2]), int(parts[3])
             r = RECITERS[ridx]
             mi = 0
-            st = USER_STATE.get(chat_id)
+            st = state_get(chat_id)
             if st and st[0] == 'reciter_moshaf' and st[1] == ridx:
                 mi = st[2]
             m = r['moshaf'][mi]
@@ -759,7 +1072,7 @@ def handle_callback(cb):
             txt, k = sheikh_list()
             edit(chat_id, msg_id, txt, k)
         elif parts[1] == 'search':
-            USER_STATE[chat_id] = ('await_sheikh',)
+            state_set(chat_id, ['await_sheikh'])
             edit(chat_id, msg_id, '🔍 اكتب اسم الشيخ أو اسم السلسلة:', back_menu())
         elif parts[1] == 's':
             si = int(parts[2])
@@ -801,7 +1114,7 @@ def handle_callback(cb):
             set_setting(chat_id, 'rem_' + k + '_on', '0' if cur == '1' else '1')
         elif parts[1] == 'set':
             k = parts[2]
-            USER_STATE[chat_id] = ('await_time', k)
+            state_set(chat_id, ['await_time', k])
             edit(chat_id, msg_id, '⏱ ابعتلي وقت %s كده: 05:30' % dict(REM_KINDS)[k], back_menu())
             return
         txt, k = rem_view(chat_id)
