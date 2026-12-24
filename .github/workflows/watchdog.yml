@@ -1,0 +1,35 @@
+name: watchdog
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch: {}
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: is the bot polling?
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          check() {
+            curl -s -o /tmp/r.json -w "%{http_code}" "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/getUpdates?timeout=0&offset=0"
+          }
+          code=$(check)
+          echo "http=$code body=$(head -c 160 /tmp/r.json)"
+          if grep -q '409' /tmp/r.json; then echo "alive: another getUpdates is open"; exit 0; fi
+          sleep 8
+          code=$(check)
+          echo "retry http=$code body=$(head -c 160 /tmp/r.json)"
+          if grep -q '409' /tmp/r.json; then echo "alive on retry"; exit 0; fi
+          echo "nobody polling -> restarting bot"
+          curl -s -X POST -H "Authorization: Bearer $GH_TOKEN" \
+               -H "Accept: application/vnd.github+json" \
+               https://api.github.com/repos/${{ github.repository }}/actions/workflows/bot.yml/dispatches \
+               -d '{"ref":"main"}' -w "dispatch http %{http_code}\n"
