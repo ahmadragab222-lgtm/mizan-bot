@@ -540,6 +540,7 @@ def find_full_episode(chat_id, title, channel, own_dur, own_id=None, desc=''):
     dist_words = core_words - GENERIC_TALK - ch_words
     seen = set()
     scored = []
+    near = []
     for c in cands:
         if c['id'] in seen:
             continue
@@ -559,11 +560,15 @@ def find_full_episode(chat_id, title, channel, own_dur, own_id=None, desc=''):
                 ch_sim = max(ch_sim, 0.6)
         shared = core_words & cand_words
         exact_phrase = bool(core) and (_norm(core) in _norm(c['title']))
-        # لازم كلمة مميزة من عنوان الدرس تكون في عنوان الفيديو (مش كلام السلسلة)
-        if dist_words and not (dist_words & cand_words) and not exact_phrase:
-            continue
+        speaker_ok = (ch_sim >= 0.5 or exact_phrase)
+        if speaker_ok:
+            near.append({'c': c, 'dur': _secs(c['dur']), 'shared': len(shared),
+                         'distinct': len(dist_words & cand_words), 'ch_sim': ch_sim})
         # شرط أساسي: المتحدث نفسه (أو العنوان كامل حرفيًا)
-        if not (ch_sim >= 0.5 or exact_phrase):
+        if not speaker_ok:
+            continue
+        # ولازم كلمة مميزة من عنوان الدرس تكون في عنوان الفيديو (مش كلام السلسلة)
+        if dist_words and not (dist_words & cand_words) and not exact_phrase:
             continue
         # وشرط تاني: الدرس نفسه — كلمتين مميزتين على الأقل، أو العنوان كامل
         if len(core_words) >= 2:
@@ -580,9 +585,11 @@ def find_full_episode(chat_id, title, channel, own_dur, own_id=None, desc=''):
             sim = 0.9
         scored.append({'sim': sim, 'ch_sim': ch_sim, 'dur': _secs(c['dur']), 'c': c})
     if not scored:
+        near.sort(key=lambda x: (x['distinct'], x['shared'], x['dur']), reverse=True)
+        alts = [x['c'] for x in near[:3]]
         if own_dur and own_dur >= 900:
-            return {'already': True, 'c': None}, []
-        return None, []
+            return {'already': True, 'c': None}, alts
+        return None, alts
     scored.sort(key=lambda x: (x['dur'] * (0.4 + x['sim']), x['ch_sim']), reverse=True)
     best = scored[0]
     alts = [x['c'] for x in scored[1:4]]
@@ -699,6 +706,12 @@ def handle_link(chat_id, text):
         channel = info.get('author_name', '')
         own_id = vid
         own_dur = yt_duration(vid)
+        if not own_dur:
+            # صفحة الفيديو بترجع من غير الطول أحيانًا — نجيبها من نتايج البحث بنفس الـid
+            for _r in yt_search(_clean_title(info.get('title', '')), 10):
+                if _r['id'] == vid:
+                    own_dur = _secs(_r['dur'])
+                    break
         send(chat_id, '⏳ بدوّر على الحلقة الكاملة...')
     else:
         send(chat_id, '⏳ بقرأ اللينك...')
@@ -728,65 +741,67 @@ def handle_link(chat_id, text):
     head = '🎬 الدرس: %s' % title[:90]
     if channel:
         head += '\nالقناة: %s' % channel
+    kb_main = kb([[btn('🔊 الدروس والخُطب', 'l:list')], [btn('🏠 القائمة', 'menu')]])
+    own_url = ('https://youtu.be/%s' % own_id) if own_id else url
 
+    def near_lines():
+        out = ['', 'فيديوهات تانية لنفس الشيخ (ممكن تكون درس تاني — مش متأكد):']
+        for a in alts[:3]:
+            out.append('• %s (%s)\nhttps://youtu.be/%s' % (a['title'][:55], a['dur'], a['id']))
+        return out
+
+    # 1) مفيش نفس الدرس
     if res is None:
-        # مش لاقي نفس الدرس: نبعت المقطع اللي بعتّه هو نفسه جوه تليجرام
-        own_url = ('https://youtu.be/%s' % own_id) if own_id else url
-        kb1 = kb([[btn('🔊 الدروس والخُطب', 'l:list')], [btn('🏠 القائمة', 'menu')]])
-        sent = send_video(chat_id, own_url,
-                          head + '\n\nملقتش نسخة كاملة لنفس الدرس — ده المقطع اللي بعتّه زي ما هو.')
-        lines = []
-        if not sent:
-            lines = [head, '']
-            if own_id:
-                lines += ['ملقتش نسخة تانية أطول لنفس الدرس. ده الفيديو اللي بعتّه:', own_url]
-            else:
-                lines += ['ملقتش نسخة كاملة لنفس الدرس — مش هبعتلك فيديو تاني وأقولك هو.',
-                          'ده اللينك اللي بعتّه زي ما هو:\n%s' % url]
-        if alts:
-            lines.append(('' if lines else 'فيديوهات تانية لنفس الشيخ (مش نفس الدرس):'))
-            for a in alts[:3]:
-                lines.append('• %s (%s)\nhttps://youtu.be/%s' % (a['title'][:55], a['dur'], a['id']))
+        sent = False
+        if not own_id:
+            sent = send_video(chat_id, url,
+                              head + '\n\nملقتش نسخة كاملة لنفس الدرس — ده المقطع اللي بعتّه زي ما هو.\n' + url)
+        lines = [head, '']
+        if own_id:
+            lines += ['ملقتش نسخة تانية أطول لنفس الدرس. ده الفيديو اللي بعتّه:', own_url]
         elif not sent:
-            lines.append('لو تعرف اسم الدرس أو السلسلة ابعتهولي وأنا أدوّرلك.')
-        if lines:
-            send(chat_id, '\n'.join(lines), kb1)
+            lines += ['ملقتش نسخة كاملة لنفس الدرس — مش هبعتلك فيديو تاني وأقولك هو.',
+                      'ده اللينك اللي بعتّه زي ما هو:\n' + url]
+        if alts:
+            lines += near_lines()
+        elif not sent:
+            lines.append('\nلو تعرف اسم الدرس أو السلسلة ابعتهولي وأنا أدوّرلك.')
+        if sent and alts:
+            send(chat_id, '\n'.join(near_lines()[1:]), kb_main)
+        elif not sent:
+            send(chat_id, '\n'.join(lines), kb_main)
         return
 
+    # 2) اللي بعتّه هو الحلقة الكاملة
     if res.get('already'):
-        own_url = ('https://youtu.be/%s' % own_id) if own_id else url
-        cap = head + '\n\nده الفيديو اللي بعتّه — وهو الحلقة الكاملة بالفعل%s.' % ((' (%s)' % _fmt(own_dur)) if own_dur else '')
+        cap = head + '\n\nده الفيديو اللي بعتّه — وهو الحلقة الكاملة بالفعل%s.' % (
+            (' (%s)' % _fmt(own_dur)) if own_dur else '')
+        if own_id:
+            cap += '\n' + own_url
         if send_video(chat_id, own_url, cap, kb([[btn('🏠 القائمة', 'menu')]])):
             return
-        lines = [head, '', 'الفيديو اللي بعتّه هو الحلقة الكاملة بالفعل%s.' % ((' (%s)' % _fmt(own_dur)) if own_dur else '')]
-        if own_id:
-            lines.append(own_url)
+        lines = [head, '', 'الفيديو اللي بعتّه هو الحلقة الكاملة بالفعل%s.' % (
+            (' (%s)' % _fmt(own_dur)) if own_dur else ''), own_url]
         if alts:
-            lines.append('\nحلقات قريبة منه:')
-            for a in alts[:2]:
-                lines.append('• %s (%s)\nhttps://youtu.be/%s' % (a['title'][:50], a['dur'], a['id']))
+            lines += near_lines()
         send(chat_id, '\n'.join(lines), kb([[btn('🏠 القائمة', 'menu')]]))
         return
 
+    # 3) لقينا نفس الدرس
     c = res['c']
     vurl = 'https://youtu.be/%s' % c['id']
-    cap = head + '\n\nالحلقة الكاملة لنفس الدرس (%s).' % c['dur']
-    if send_video(chat_id, vurl, cap, kb([[btn('🔊 الدروس والخُطب', 'l:list')], [btn('🏠 القائمة', 'menu')]])):
+    cap = head + '\n\nالحلقة الكاملة لنفس الدرس (%s):\n%s\n— %s' % (c['dur'], vurl, c['title'][:80])
+    if send_video(chat_id, vurl, cap, kb_main):
         return
-    lines = [head, '']
-    if res['sim'] >= 0.5:
-        lines.append('الحلقة الكاملة (%s) — تطابق %d%%:' % (c['dur'], int(min(0.99, res['sim']) * 100)))
-    else:
-        lines.append('الحلقة الكاملة لنفس الدرس (%s):' % c['dur'])
-    lines += [
+    lines = [head, '',
+             'الحلقة الكاملة لنفس الدرس (%s):' % c['dur'],
              vurl,
-             '— %s' % c['title'][:80]]
-    lines.append('\n(مقدرتش أرفع الفيديو جوه تليجرام — حجمه أكبر من الحد أو الموقع رافض التحميل.)')
+             '— %s' % c['title'][:80],
+             '',
+             '(يوتيوب مش بيسمح للسيرفر ينزّل الفيديو، فبعتلك اللينك.)']
     if alts:
-        lines.append('\nلو مش هي، فيه كمان:')
-        for a in alts[:2]:
-            lines.append('• %s (%s)\nhttps://youtu.be/%s' % (a['title'][:50], a['dur'], a['id']))
-    send(chat_id, '\n'.join(lines), kb([[btn('🔊 الدروس والخُطب', 'l:list')], [btn('🏠 القائمة', 'menu')]]))
+        lines += near_lines()
+    send(chat_id, '\n'.join(lines), kb_main)
 
 
 def _fmt(sec):
