@@ -1183,7 +1183,8 @@ MAIN_MENU = {'keyboard': [
     [{'text': '🌅 أذكار الصباح'}, {'text': '🌙 أذكار المساء'}],
     [{'text': '😴 أذكار النوم'}, {'text': '📿 التسبيح'}],
     [{'text': '📋 ورد اليوم'}, {'text': '⏰ التذكيرات'}],
-    [{'text': '🎬 فيديو'}, {'text': 'ℹ️ مساعدة'}],
+    [{'text': '🎬 فيديو'}, {'text': '📚 الكتب'}],
+    [{'text': 'ℹ️ مساعدة'}],
 ], 'resize_keyboard': True}
 
 
@@ -1305,6 +1306,42 @@ def surah_list(ridx, page=0):
     rows.append(nav)
     rows.append([btn('🔙 القراء', 'q:list'), btn('🏠 القائمة', 'menu')])
     return 'اختار السورة:', kb(rows)
+
+
+# ---------------------------------------------------------------- books
+try:
+    BOOKS = json.load(open(os.path.join(DATA, 'books.json'), encoding='utf-8'))
+except Exception:
+    BOOKS = []
+
+
+def books_list(page=0):
+    per = 6
+    chunk = BOOKS[page * per:(page + 1) * per]
+    rows = []
+    for b in chunk:
+        label = '%s (%s م.ب)' % ((b.get('t') or '')[:38], _ar_num(int(round(b.get('mb') or 0))))
+        rows.append([btn(label, 'bk:o:%d' % BOOKS.index(b))])
+    nav = []
+    if page > 0:
+        nav.append(btn('⬅️', 'bk:l:%d' % (page - 1)))
+    nav.append(btn('%s/%s' % (_ar_num(page + 1), _ar_num(max(1, (len(BOOKS) + per - 1) // per))), 'noop'))
+    if (page + 1) * per < len(BOOKS):
+        nav.append(btn('➡️', 'bk:l:%d' % (page + 1)))
+    rows.append(nav)
+    rows.append([btn('🏠 القائمة', 'menu')])
+    return '📚 المكتبة\nعدد الكتب: %s — اختار الكتاب:' % _ar_num(len(BOOKS)), kb(rows)
+
+
+def book_send(chat_id, idx):
+    b = BOOKS[idx]
+    url = 'https://archive.org/download/%s/%s' % (b['id'], urllib.parse.quote(b['f']))
+    send(chat_id, '⏳ بجيب الكتاب...')
+    if (b.get('mb') or 0) <= 45:
+        r = api('sendDocument', chat_id=chat_id, document=url, caption='📚 %s' % (b.get('t') or '')[:100])
+        if r.get('ok'):
+            return
+    send(chat_id, '📚 %s\n%s' % ((b.get('t') or '')[:100], url), kb([[btn('🏠 القائمة', 'menu')]]))
 
 
 # ---------------------------------------------------------------- lessons
@@ -1710,6 +1747,10 @@ def handle_text(chat_id, text, name=''):
     if st and st[0] == 'await_sheikh':
         search_sheikh(chat_id, t)
         return
+    if t in ('📚 الكتب', 'الكتب', 'المكتبة', 'كتب'):
+        txt, k = books_list(0)
+        send(chat_id, txt, k)
+        return
     if t in ('السلام عليكم', 'سلام عليكم', 'ازيك', 'إزيك', 'صباح الخير', 'مساء الخير', 'ها', 'تمام'):
         send(chat_id, 'وعليكم السلام 🌿 اختار من القائمة، أو اكتب اسم شيخ وأنا أدور عليه.', MAIN_MENU)
         return
@@ -1878,6 +1919,14 @@ def handle_callback(cb):
             si, ii, fi = int(parts[2]), int(parts[3]), int(parts[4])
             play_file(chat_id, si, ii, fi)
         return
+    if data.startswith('bk:'):
+        p = data.split(':')
+        if p[1] == 'l':
+            txt, k = books_list(int(p[2]))
+            edit(chat_id, msg_id, txt, k)
+        elif p[1] == 'o':
+            book_send(chat_id, int(p[2]))
+        return
     if data.startswith('v:'):
         si = int(data.split(':')[1])
         name = SHEIKHS[si]
@@ -1885,9 +1934,11 @@ def handle_callback(cb):
         if not vs:
             send(chat_id, 'مفيش فيديو محفوظ للشيخ ده، بس ده بحث يوتيوب:\nhttps://www.youtube.com/results?search_query=' + urllib.parse.quote(name))
             return
-        send(chat_id, '🎬 %s — %d فيديو' % (name, len(vs)))
+        send(chat_id, '🎬 %s — %s فيديو' % (name, _ar_num(len(vs))))
         for v in vs[:8]:
-            api('sendMessage', chat_id=chat_id, text='https://youtu.be/%s' % v['id'], disable_web_page_preview=False)
+            api('sendMessage', chat_id=chat_id,
+                text='%s\nhttps://youtu.be/%s' % ((v.get('title') or 'فيديو')[:90], v['id']),
+                disable_web_page_preview=False)
         return
     if data.startswith('rem:'):
         parts = data.split(':')
