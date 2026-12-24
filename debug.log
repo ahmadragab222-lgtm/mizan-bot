@@ -34,3 +34,4 @@
 20:23:26 msg 964763204 text 'امجد سمير'
 20:30:44 api error getUpdates Conflict: terminated by other getUpdates request; make sure that only one bot instance is running
 20:31:43 api error getUpdates Conflict: terminated by other getUpdates request; make sure that only one bot instance is running
+20:32:48 api error getUpdates Conflict: terminated by other getUpdates request; make sure that only one bot instance is running
