@@ -1258,7 +1258,7 @@ def reciter_list(page=0, filt=None):
     nav = []
     if page > 0:
         nav.append(btn('⬅️', 'q:rp:%d' % (page - 1)))
-    nav.append(btn('%d/%d' % (page + 1, max(1, (len(items) + per - 1) // per)), 'noop'))
+    nav.append(btn('%s/%s' % (_ar_num(page + 1), _ar_num(max(1, (len(items) + per - 1) // per))), 'noop'))
     if (page + 1) * per < len(items):
         nav.append(btn('➡️', 'q:rp:%d' % (page + 1)))
     rows.append(nav)
@@ -1279,7 +1279,7 @@ def surah_list(ridx, page=0):
     nav = []
     if page > 0:
         nav.append(btn('⬅️', 'q:sp:%d:%d' % (ridx, page - 1)))
-    nav.append(btn('%d/%d' % (page + 1, 12), 'noop'))
+    nav.append(btn('%s/%s' % (_ar_num(page + 1), _ar_num(12)), 'noop'))
     if (page + 1) * per < len(SURAHS):
         nav.append(btn('➡️', 'q:sp:%d:%d' % (ridx, page + 1)))
     rows.append(nav)
@@ -1295,6 +1295,29 @@ def sheikh_list():
     return '🔊 الدروس والخُطب\nاختار الشيخ:', kb(rows)
 
 
+AR_DIGITS = str.maketrans('0123456789', '٠١٢٣٤٥٦٧٨٩')
+
+
+def _ar_num(x):
+    """أرقام عربية-هندية."""
+    return str(x).translate(AR_DIGITS)
+
+
+def _ep_name(fname, series_title, idx):
+    """اسم الحلقة: اسم الملف لو عربي، وإلا «الحلقة ٣ - عنوان السلسلة»."""
+    nm = re.sub(r'\.mp3$', '', fname.split('/')[-1])
+    nm = re.sub(r'[_]+', ' ', nm).strip()
+    nm = re.sub(r'\s+', ' ', nm)
+    if re.search(r'[A-Za-z]', nm) and re.search(r'[\u0600-\u06FF]', nm):
+        i = re.search(r'[\u0600-\u06FF]', nm).start()
+        cut = nm[i:].strip(' -_.')
+        if len(re.findall(r'[\u0600-\u06FF]', cut)) >= 4:
+            nm = cut
+    if re.search(r'[\u0600-\u06FF]', nm) and not re.fullmatch(r'[\d\s\-_.]*', nm):
+        return nm
+    return 'الحلقة %s - %s' % (_ar_num(idx + 1), (series_title or '')[:40])
+
+
 def series_list(si, page=0):
     items = LESSONS[SHEIKHS[si]]
     per = 6
@@ -1304,12 +1327,12 @@ def series_list(si, page=0):
         t = x['title']
         t = t[:55] + ('…' if len(t) > 55 else '')
         if x.get('n'):
-            t += ' (%d)' % x['n']
+            t += ' (%s)' % _ar_num(x['n'])
         rows.append([btn(t, 'l:i:%d:%d' % (si, items.index(x)))])
     nav = []
     if page > 0:
         nav.append(btn('⬅️', 'l:sp:%d:%d' % (si, page - 1)))
-    nav.append(btn('%d/%d' % (page + 1, max(1, (len(items) + per - 1) // per)), 'noop'))
+    nav.append(btn('%s/%s' % (_ar_num(page + 1), _ar_num(max(1, (len(items) + per - 1) // per))), 'noop'))
     if (page + 1) * per < len(items):
         nav.append(btn('➡️', 'l:sp:%d:%d' % (si, page + 1)))
     rows.append(nav)
@@ -1341,18 +1364,19 @@ def files_view(si, ii, page=0):
     per = 8
     chunk = files[page * per:(page + 1) * per]
     rows = []
+    stitle = LESSONS[SHEIKHS[si]][ii]['title']
     for f in chunk:
-        nm = re.sub(r'\.mp3$', '', f.split('/')[-1])
+        nm = _ep_name(f, stitle, files.index(f))
         rows.append([btn(nm[:52] + ('…' if len(nm) > 52 else ''), 'l:p:%d:%d:%d' % (si, ii, files.index(f)))])
     nav = []
     if page > 0:
         nav.append(btn('⬅️', 'l:fp:%d:%d:%d' % (si, ii, page - 1)))
-    nav.append(btn('%d/%d' % (page + 1, (len(files) + per - 1) // per), 'noop'))
+    nav.append(btn('%s/%s' % (_ar_num(page + 1), _ar_num((len(files) + per - 1) // per)), 'noop'))
     if (page + 1) * per < len(files):
         nav.append(btn('➡️', 'l:fp:%d:%d:%d' % (si, ii, page + 1)))
     rows.append(nav)
     rows.append([btn('🔙 السلاسل', 'l:s:%d' % si), btn('🏠 القائمة', 'menu')])
-    return '🔊 %s\nعدد الحلقات: %d' % (LESSONS[SHEIKHS[si]][ii]['title'][:70], len(files)), kb(rows)
+    return '🔊 %s\nعدد الحلقات: %s' % (LESSONS[SHEIKHS[si]][ii]['title'][:70], _ar_num(len(files))), kb(rows)
 
 
 def play_file(chat_id, si, ii, fi):
@@ -1363,7 +1387,7 @@ def play_file(chat_id, si, ii, fi):
     name = files[fi]
     ident = LESSONS[SHEIKHS[si]][ii]['id']
     url = 'https://archive.org/download/%s/%s' % (ident, urllib.parse.quote(name))
-    title = re.sub(r'\.mp3$', '', name.split('/')[-1])
+    title = _ep_name(name, LESSONS[SHEIKHS[si]][ii]['title'], fi)
     deliver_audio(chat_id, url, title, SHEIKHS[si], '🔊 %s\n%s' % (SHEIKHS[si], title))
     bump(chat_id, 'lessons')
 
@@ -1509,7 +1533,7 @@ def handle_text(chat_id, text, name=''):
         main_menu(chat_id, name)
         return
     if t.startswith('/help') or 'مساعدة' in t:
-        send(chat_id, 'اكتب /start ترجع للقائمة.\n\n• القرآن: اختار القارئ بعدين السورة، والصوت بييجي جوه تليجرام.\n• الدروس: اختار الشيخ بعدين السلسلة بعدين الحلقة.\n• التسبيح: اضغط الزرار وعدّ.\n• التذكيرات: حدد وقت لكل حاجة.\n\nابعتلي أي لينك يوتيوب وأنا أطلعلك الدرس الكامل أو السلسلة كلها.', back_menu())
+        send(chat_id, 'اكتب /start ترجع للقائمة.\n\n• القرآن: اختار القارئ بعدين السورة، والصوت بييجي جوه تليجرام.\n• الدروس: اختار الشيخ بعدين السلسلة بعدين الحلقة.\n• التسبيح: اضغط الزرار وعدّ.\n• التذكيرات: حدد وقت لكل حاجة.\n\nابعتلي أي لينك فيسبوك أو يوتيوب وأنا أنزّله وأبعتهولك ملف هنا.', back_menu())
         return
     if 'http://' in t or 'https://' in t:
         handle_link(chat_id, t)
