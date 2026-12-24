@@ -886,6 +886,11 @@ def fq_match(meta, path):
                   (meta.get('title') or ''))
     if m:
         names.append(m.group(1))
+    # اسم العائلة في آخر اسم الصفحة (هنّاد الحويني → الحويني) + هاشتاجات العنوان
+    if up.split():
+        names.append(up.split()[-1])
+    for tag in re.findall(r'#([\u0600-\u06FF_]+)', meta.get('title') or ''):
+        names.append(tag)
     sid = sname = None
     for nm in names:
         nm = nm.strip()
