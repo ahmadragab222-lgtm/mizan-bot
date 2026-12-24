@@ -1315,12 +1315,21 @@ except Exception:
     BOOKS = []
 
 
+def _book_title(t):
+    t = t or ''
+    t = re.sub(r'(?i)\bpdf\b', ' ', t)
+    t = t.replace('اقرا اونلاين', ' ').replace('اقرأ اونلاين', ' ').replace('تحميل', ' ')
+    t = re.sub(r'^\s*\d+\s*كتاب', ' ', t)
+    t = re.sub(r'\s{2,}', ' ', t)
+    return t.strip(' -_.|')
+
+
 def books_list(page=0):
     per = 6
     chunk = BOOKS[page * per:(page + 1) * per]
     rows = []
     for b in chunk:
-        label = '%s (%s م.ب)' % ((b.get('t') or '')[:38], _ar_num(int(round(b.get('mb') or 0))))
+        label = '%s (%s م.ب)' % (_book_title(b.get('t'))[:38], _ar_num(int(round(b.get('mb') or 0))))
         rows.append([btn(label, 'bk:o:%d' % BOOKS.index(b))])
     nav = []
     if page > 0:
@@ -1335,13 +1344,37 @@ def books_list(page=0):
 
 def book_send(chat_id, idx):
     b = BOOKS[idx]
+    title = _book_title(b.get('t'))[:100]
     url = 'https://archive.org/download/%s/%s' % (b['id'], urllib.parse.quote(b['f']))
+    mb = b.get('mb') or 0
     send(chat_id, '⏳ بجيب الكتاب...')
-    if (b.get('mb') or 0) <= 45:
-        r = api('sendDocument', chat_id=chat_id, document=url, caption='📚 %s' % (b.get('t') or '')[:100])
+    if mb <= 20:
+        r = api('sendDocument', chat_id=chat_id, document=url, caption='📚 %s' % title)
         if r.get('ok'):
             return
-    send(chat_id, '📚 %s\n%s' % ((b.get('t') or '')[:100], url), kb([[btn('🏠 القائمة', 'menu')]]))
+    if mb <= 45:
+        try:
+            d = os.path.join(tempfile.gettempdir(), 'mizan_book')
+            os.makedirs(d, exist_ok=True)
+            path = os.path.join(d, 'book.pdf')
+            download(url, path)
+            if os.path.getsize(path) <= 45 * 1024 * 1024:
+                with open(path, 'rb') as f:
+                    content = f.read()
+                r = api('sendDocument',
+                        files={'document': (title[:40] + '.pdf', content, 'application/pdf')},
+                        chat_id=chat_id, caption='📚 %s' % title)
+                try:
+                    os.remove(path)
+                except Exception:
+                    pass
+                if r.get('ok'):
+                    return
+        except Exception:
+            pass
+    send(chat_id, '📚 %s\nالكتاب أكبر من الحد، ده اللينك:' % title,
+         kb([[btn('🏠 القائمة', 'menu')]]))
+    api('sendMessage', chat_id=chat_id, text=url, disable_web_page_preview=False)
 
 
 # ---------------------------------------------------------------- lessons
