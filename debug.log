@@ -29,3 +29,6 @@
 19:37:45 api error getUpdates Conflict: terminated by other getUpdates request; make sure that only one bot instance is running
 19:39:05 api error getUpdates Conflict: terminated by other getUpdates request; make sure that only one bot instance is running
 19:47:17 api error getUpdates Conflict: terminated by other getUpdates request; make sure that only one bot instance is running
+20:22:45 api error getUpdates Conflict: terminated by other getUpdates request; make sure that only one bot instance is running
+20:23:10 msg 964763204 text 'امجد سمير'
+20:23:26 msg 964763204 text 'امجد سمير'
