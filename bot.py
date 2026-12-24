@@ -851,7 +851,7 @@ def asr_text(path):
         return ''
     try:
         if _ASR_MODEL[0] is None:
-            _ASR_MODEL[0] = WhisperModel('base', device='cpu', compute_type='int8')
+            _ASR_MODEL[0] = WhisperModel('small', device='cpu', compute_type='int8')
         segs, _info = _ASR_MODEL[0].transcribe(path, language='ar', beam_size=1)
         return ' '.join(s.text.strip() for s in segs)
     except Exception:
