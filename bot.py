@@ -128,6 +128,7 @@ def api(method, files=None, timeout=70, **params):
                 time.sleep(2)
                 continue
             print('[net error]', method, e)
+            dlog('net error %s %s' % (method, e))
             return {'ok': False, 'description': str(e)}
 
 
@@ -760,6 +761,7 @@ def send_video(chat_id, url, caption, kb=None):
     """بينزّل الفيديو ويبعته جوه تليجرام. بيرجع True لو اتبعت."""
     path = dl_video(url)
     if not path:
+        dlog('dl failed %s' % url)
         return False
     try:
         with open(path, 'rb') as f:
@@ -769,6 +771,7 @@ def send_video(chat_id, url, caption, kb=None):
     r = api('sendVideo', files={'video': (os.path.basename(path), content, 'video/mp4')},
             timeout=300, chat_id=chat_id, caption=caption[:1000], supports_streaming=True,
             reply_markup=kb)
+    dlog('sendVideo ok=%s %s' % (r.get('ok'), r.get('description', '')))
     try:
         os.remove(path)
     except Exception:
