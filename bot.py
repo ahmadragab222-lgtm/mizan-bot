@@ -2116,7 +2116,13 @@ def main():
             print('خلصت المدة المسموحة، بقفل بهدوء.', flush=True)
             return
         try:
+            _tick = globals().get('_poll_tick', 0) + 1
+            globals()['_poll_tick'] = _tick
+            if _tick <= 3:
+                dlog('poll %d offset=%s' % (_tick, offset))
             r = api('getUpdates', offset=offset, timeout=50, allowed_updates=['message', 'callback_query'])
+            if _tick <= 3:
+                dlog('poll %d -> ok=%s n=%s %s' % (_tick, r.get('ok'), len(r.get('result') or []), (r.get('description') or '')[:40]))
             if not r.get('ok'):
                 time.sleep(3)
                 continue
