@@ -1,0 +1,2121 @@
+[
+ {
+  "id": 1,
+  "name": "إبراهيم الأخضر",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/ibrahim-akhdar/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 10,
+  "name": "أكرم العلاقمي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/akram-alaqmi/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 102,
+  "name": "ماهر المعيقلي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - المصحف المجود",
+    "server": "https://cdn.mp3quran.net/audio/maher-muaiqly/r3/",
+    "surahs": 114
+   },
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/maher-muaiqly/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 106,
+  "name": "محمد الطبلاوي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - المصحف المجود",
+    "server": "https://cdn.mp3quran.net/audio/muhammad-tablawi/r2/",
+    "surahs": 114
+   },
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/muhammad-tablawi/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 107,
+  "name": "محمد اللحيدان",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/muhammad-luhaidan/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 108,
+  "name": "محمد المحيسني",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/muhammad-muhaisni/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 109,
+  "name": "محمد أيوب",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - تلاوة مميزة",
+    "server": "https://cdn.mp3quran.net/audio/muhammad-ayyub/r2/",
+    "surahs": 114
+   },
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/muhammad-ayyub/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 110,
+  "name": "محمد صالح عالم شاه",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/muhammad-shah/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 111,
+  "name": "محمد جبريل",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/muhammad-jibreel/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 112,
+  "name": "محمد صديق المنشاوي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - تسجيل عام 1387 هـ - 1967م",
+    "server": "https://cdn.mp3quran.net/audio/muhammad-minshawi/r4/",
+    "surahs": 114
+   },
+   {
+    "name": "حفص عن عاصم - المصحف المعلم",
+    "server": "https://cdn.mp3quran.net/audio/muhammad-minshawi/r3/",
+    "surahs": 114
+   },
+   {
+    "name": "حفص عن عاصم - المصحف المجود",
+    "server": "https://cdn.mp3quran.net/audio/muhammad-minshawi/r2/",
+    "surahs": 114
+   },
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/muhammad-minshawi/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 115,
+  "name": "محمد عبدالكريم",
+  "moshaf": [
+   {
+    "name": "ورش عن نافع من طريق أبي بكر الأصبهاني - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/muhammad-abdulkareem/r2/",
+    "surahs": 114
+   },
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/muhammad-abdulkareem/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 116,
+  "name": "محمد عبدالحكيم سعيد العبدالله",
+  "moshaf": [
+   {
+    "name": "الدوري عن الكسائي - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/muhammad-abdullah/r2/",
+    "surahs": 114
+   },
+   {
+    "name": "البزي وقنبل عن ابن كثير - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/muhammad-abdullah/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 118,
+  "name": "محمود خليل الحصري",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - المصحف المعلم",
+    "server": "https://cdn.mp3quran.net/audio/mahmoud-husary/r6/",
+    "surahs": 114
+   },
+   {
+    "name": "قالون عن نافع - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/mahmoud-husary/r5/",
+    "surahs": 114
+   },
+   {
+    "name": "الدوري عن أبي عمرو - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/mahmoud-husary/r4/",
+    "surahs": 114
+   },
+   {
+    "name": "ورش عن نافع - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/mahmoud-husary/r3/",
+    "surahs": 114
+   },
+   {
+    "name": "حفص عن عاصم - المصحف المجود",
+    "server": "https://cdn.mp3quran.net/audio/mahmoud-husary/r2/",
+    "surahs": 114
+   },
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/mahmoud-husary/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 12,
+  "name": "إدريس أبكر",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/idrees-abkar/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 121,
+  "name": "محمود علي البنا",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - المصحف المجود",
+    "server": "https://cdn.mp3quran.net/audio/mahmoud-banna/r2/",
+    "surahs": 114
+   },
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/mahmoud-banna/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 123,
+  "name": "مشاري العفاسي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/mishary-alafasy/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 125,
+  "name": "مصطفى إسماعيل",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - المصحف المجود",
+    "server": "https://cdn.mp3quran.net/audio/mustafa-ismail/r2/",
+    "surahs": 114
+   },
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/mustafa-ismail/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 126,
+  "name": "مصطفى اللاهوني",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/mustafa-lahouni/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 127,
+  "name": "مصطفى رعد العزاوي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/mustafa-azzawi/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 129,
+  "name": "مفتاح السلطني",
+  "moshaf": [
+   {
+    "name": "ابن ذكوان عن ابن عامر - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/muftah-saltani/r5/",
+    "surahs": 114
+   },
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/muftah-saltani/r3/",
+    "surahs": 114
+   },
+   {
+    "name": "الدوري عن الكسائي - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/muftah-saltani/r2/",
+    "surahs": 114
+   },
+   {
+    "name": "الدوري عن أبي عمرو - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/muftah-saltani/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 13,
+  "name": "الزين محمد أحمد",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/zain-ahmad/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 134,
+  "name": "محمد سايد",
+  "moshaf": [
+   {
+    "name": "ورش عن نافع - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/muhammad-saayed/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 136,
+  "name": "عبدالإله بن عون",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdulelah-aoun/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 138,
+  "name": "نورين محمد صديق",
+  "moshaf": [
+   {
+    "name": "الدوري عن أبي عمرو - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/noreen-siddiq/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 139,
+  "name": "ماجد الزامل",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/majed-zamil/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 14,
+  "name": "القارئ ياسين",
+  "moshaf": [
+   {
+    "name": "ورش عن نافع - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/yassen-jazairi/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 149,
+  "name": "ماهر شخاشيرو",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/maher-shakhashiro/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 151,
+  "name": "محمود الشيمي",
+  "moshaf": [
+   {
+    "name": "الدوري عن الكسائي - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/mahmoud-sheimy/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 152,
+  "name": "ياسر سلامة",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/yasser-salama/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 159,
+  "name": "خالد المهنا",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/khalid-mohanna/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 16,
+  "name": "العيون الكوشي",
+  "moshaf": [
+   {
+    "name": "ورش عن نافع - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/laayoun-kouchi/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 160,
+  "name": "عادل الكلباني",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/adel-kalbani/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 161,
+  "name": "موسى بلال",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/musa-bilal/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 163,
+  "name": "حاتم فريد الواعر",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/hatem-waer/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 164,
+  "name": "إبراهيم الجرمي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/ibrahim-jormy/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 165,
+  "name": "محمود الرفاعي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/mahmoud-rifai/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 17,
+  "name": "توفيق الصايغ",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 178,
+  "name": "إبراهيم الدوسري",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/ibrahim-dosari/r2/",
+    "surahs": 114
+   },
+   {
+    "name": "ورش عن نافع - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/ibrahim-dosari/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 18,
+  "name": "جمال شاكر عبدالله",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/jamal-abdullah/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 181,
+  "name": "جمعان العصيمي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/jamaan-osaimi/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 193,
+  "name": "يوسف بن نوح أحمد",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/yousef-ahmad/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 197,
+  "name": "معيض الحارثي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/moeedh-harthi/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 198,
+  "name": "محمد رشاد الشريف",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/muhammad-shareef/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 20,
+  "name": "خالد الجليل",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/khalid-jalil/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 201,
+  "name": "أحمد الطرابلسي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/ahmad-tarabulsi/r2/",
+    "surahs": 114
+   },
+   {
+    "name": "قالون عن نافع - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/ahmad-tarabulsi/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 202,
+  "name": "عبدالله الكندري",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdullah-kandari/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 203,
+  "name": "أحمد عامر",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/ahmad-amer/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 206,
+  "name": "محمد عثمان خان",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/muhammad-khan/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 208,
+  "name": "الدوكالي محمد العالم",
+  "moshaf": [
+   {
+    "name": "قالون عن نافع - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/dokali-alim/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 21,
+  "name": "خالد القحطاني",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/khalid-qahtani/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 211,
+  "name": "الفاتح محمد الزبير",
+  "moshaf": [
+   {
+    "name": "الدوري عن أبي عمرو - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/fateh-zubair/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 21136,
+  "name": "عبدالله القرافي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdullah-qarafi/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 21148,
+  "name": "عبدالبديع غيلان",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdulbadi-ghailan/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 21181,
+  "name": "محمد برهجي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/muhammad-burhaji/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 21182,
+  "name": "يوسف العيدروس",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - تلاوة مميزة",
+    "server": "https://cdn.mp3quran.net/audio/yousef-aidarous/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 21183,
+  "name": "حسن الدغريري",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/hassan-daghriri/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 21184,
+  "name": "محمد الفقيه",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/muhammad-faqih/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 21186,
+  "name": "جنيد آدم عبدالله",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/junaid-abdullah/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 21187,
+  "name": "خالد الزيادي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/khalid-ziyadi/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 21191,
+  "name": "إبراهيم الشهري",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/ibrahim-shahri/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 21193,
+  "name": "عبدالرحمن بن عبدالرزاق البدر",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdulrahman-badr/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 21196,
+  "name": "عليجان قوري حمدان",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/alijon-hamdan/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 21197,
+  "name": "محمد الزبيدي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/muhammad-zubaidi/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 21199,
+  "name": "عبد المجيب بنكيران",
+  "moshaf": [
+   {
+    "name": "ورش عن نافع - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdelmoujib-benkirane/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 212,
+  "name": "طارق عبدالغني دعوب",
+  "moshaf": [
+   {
+    "name": "قالون عن نافع - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/tareq-daawob/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 21201,
+  "name": "عاصم اللحیدان",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/asim-luhaidan/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 21202,
+  "name": "محمود حرفوش",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/mahmoud-harfoush/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 21203,
+  "name": "أيمن رشدي سويد",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - المصحف المعلم",
+    "server": "https://cdn.mp3quran.net/audio/ayman-rushdi-swaid/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 21204,
+  "name": "مصطفى غربي",
+  "moshaf": [
+   {
+    "name": "ورش عن نافع - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/mustapha-gharbi/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 21207,
+  "name": "نور الدين المسلاتي",
+  "moshaf": [
+   {
+    "name": "قالون عن نافع - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/nour-al-din-al-maslati/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 217,
+  "name": "بندر بليله",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/bandar-baleela/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 219,
+  "name": "وديع اليمني",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/wadee-yamani/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 22,
+  "name": "خالد عبدالكافي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/khalid-abdulkafi/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 221,
+  "name": "رعد محمد الكردي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/raad-kurdi/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 225,
+  "name": "عبدالرحمن العوسي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdulrahman-oosi/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 229,
+  "name": "محمد خليل القارئ",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/muhammad-khalil/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 230,
+  "name": "رامي الدعيس",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/rami-duais/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 236,
+  "name": "عبدالرحمن الماجد",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdulrahman-majed/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 237,
+  "name": "مروان العكري",
+  "moshaf": [
+   {
+    "name": "قالون عن نافع - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/marwan-akri/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 24,
+  "name": "خليفة الطنيجي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/khalifa-tunaiji/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 243,
+  "name": "عبدالله الموسى",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdullah-mousa/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 244,
+  "name": "عبدالله الخلف",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdullah-khalaf/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 245,
+  "name": "منصور السالمي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/mansour-salimi/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 248,
+  "name": "ناصر العصفور",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/nasser-asfour/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 25,
+  "name": "داود حمزة",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/dawood-hamza/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 250,
+  "name": "محمد البخيت",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/muhammad-bukhait/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 251,
+  "name": "ناصر الماجد",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/nasser-majed/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 252,
+  "name": "أحمد السويلم",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/ahmad-suwailem/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 254,
+  "name": "بدر التركي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/badr-turki/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 256,
+  "name": "أحمد خليل شاهين",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/ahmad-shaheen/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 257,
+  "name": "سعد المقرن",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/saad-muqrin/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 259,
+  "name": "أحمد النفيس",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/ahmad-nufais/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 260,
+  "name": "عمر الدريويز",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/omar-duraiwiz/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 265,
+  "name": "أحمد ديبان",
+  "moshaf": [
+   {
+    "name": "ورش عن نافع من طريق الأزرق - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/ahmad-deeban/r7/",
+    "surahs": 114
+   },
+   {
+    "name": "الدوري عن أبي عمرو - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/ahmad-deeban/r6/",
+    "surahs": 114
+   },
+   {
+    "name": "قالون عن نافع - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/ahmad-deeban/r5/",
+    "surahs": 114
+   },
+   {
+    "name": "البزي عن ابن كثير - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/ahmad-deeban/r4/",
+    "surahs": 114
+   },
+   {
+    "name": "قنبل عن ابن كثير - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/ahmad-deeban/r3/",
+    "surahs": 114
+   },
+   {
+    "name": "شعبة  عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/ahmad-deeban/r2/",
+    "surahs": 114
+   },
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/ahmad-deeban/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 267,
+  "name": "عبدالله كامل",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdullah-kamel/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 268,
+  "name": "بيشه وا قادر الكردي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/peshawa-kurdi/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 27,
+  "name": "رشيد بلعالية",
+  "moshaf": [
+   {
+    "name": "ورش عن نافع - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/rachid-belalia/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 271,
+  "name": "نذير المالكي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/nadhir-maliki/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 272,
+  "name": "عكاشة كميني",
+  "moshaf": [
+   {
+    "name": "البزي عن ابن كثير - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/okasha-kameny/r2/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 273,
+  "name": "هيثم الدخين",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - تلاوة مميزة",
+    "server": "https://cdn.mp3quran.net/audio/haitham-dukhain/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 274,
+  "name": "محمد أبو سنينة",
+  "moshaf": [
+   {
+    "name": "قالون عن نافع - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/muhammad-abusnaina/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 275,
+  "name": "محمد الأمين قنيوة",
+  "moshaf": [
+   {
+    "name": "قالون عن نافع - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/muhammad-qeniwa/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 277,
+  "name": "محمود عبدالحكم",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/mahmoud-abdulhakam/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 278,
+  "name": "أحمد عيسى المعصراوي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/ahmad-masarawi/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 279,
+  "name": "إبراهيم كشيدان",
+  "moshaf": [
+   {
+    "name": "قالون عن نافع - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/ibrahim-kshidan/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 280,
+  "name": "هاشم أبو دلال",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/hashim-abudalal/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 281,
+  "name": "فؤاد الخامري",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/fouad-khamiri/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 282,
+  "name": "سيد أحمد هاشمي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/sayed-hashemi/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 283,
+  "name": "خالد كريم محمدي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/khalid-mohammadi/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 284,
+  "name": "مال الله عبدالرحمن الجابر",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/malallah-jaber/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 286,
+  "name": "حسن صالح",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/hassan-saleh/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 287,
+  "name": "عبدالرحمن الشحات",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdulrahman-shahat/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 288,
+  "name": "عيسى عمر سناكو",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/issa-sanankoua/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 290,
+  "name": "صالح القريشي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/saleh-quraishi/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 3,
+  "name": "إبراهيم العسيري",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/ibrahim-asiri/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 30,
+  "name": "سعد الغامدي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/saad-ghamdi/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 301,
+  "name": "فيصل الهاجري",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/faisal-hajri/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 302,
+  "name": "أنس العمادي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/anas-emadi/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 304,
+  "name": "عبدالكريم الحازمي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdulkareem-hazmi/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 31,
+  "name": "سعود الشريم",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/saud-shuraim/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 32,
+  "name": "سهل ياسين",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/sahl-yassin/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 33,
+  "name": "زكي داغستاني",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/zaki-daghistani/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 36,
+  "name": "سيد رمضان",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/sayed-ramadan/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 38,
+  "name": "شيرزاد عبدالرحمن طاهر",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/shirzad-taher/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 39,
+  "name": "صابر عبدالحكم",
+  "moshaf": [
+   {
+    "name": "قالون عن نافع - بقصر المنفصل مع صلة ميم الجمع - المصحف المجود",
+    "server": "https://cdn.mp3quran.net/audio/saber-abdulhakam/r10/",
+    "surahs": 114
+   },
+   {
+    "name": "قالون عن نافع - بالجمع - المصحف المجود",
+    "server": "https://cdn.mp3quran.net/audio/saber-abdulhakam/r9/",
+    "surahs": 114
+   },
+   {
+    "name": "برواية الدوري عن أبي عمرو - بالجمع- - المصحف المجود",
+    "server": "https://cdn.mp3quran.net/audio/saber-abdulhakam/r8/",
+    "surahs": 114
+   },
+   {
+    "name": "شعبة عن عاصم - المصحف المجود",
+    "server": "https://cdn.mp3quran.net/audio/saber-abdulhakam/r7/",
+    "surahs": 114
+   },
+   {
+    "name": "حفص عن عاصم - القصر - المصحف المعلم",
+    "server": "https://cdn.mp3quran.net/audio/saber-abdulhakam/r6/",
+    "surahs": 114
+   },
+   {
+    "name": "حفص عن عاصم - بالتوسط - المصحف المجود",
+    "server": "https://cdn.mp3quran.net/audio/saber-abdulhakam/r5/",
+    "surahs": 114
+   },
+   {
+    "name": "الدوري عن أبي عمرو -التوسط- - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/saber-abdulhakam/r4/",
+    "surahs": 114
+   },
+   {
+    "name": "قالون عن نافع -بالقصر مع السكون- - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/saber-abdulhakam/r3/",
+    "surahs": 114
+   },
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/saber-abdulhakam/r2/",
+    "surahs": 114
+   },
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/saber-abdulhakam/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 4,
+  "name": "شيخ أبو بكر الشاطري",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abubakr-shatri/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 40,
+  "name": "صالح الصاهود",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/saleh-sahood/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 42,
+  "name": "صالح الهبدان",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/saleh-habdan/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 43,
+  "name": "صلاح البدير",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/salah-budair/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 44,
+  "name": "صلاح الهاشم",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/salah-hashim/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 46,
+  "name": "صلاح بو خاطر",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/salah-bukhatir/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 47,
+  "name": "مختار الحاج",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/mukhtar-haj/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 48,
+  "name": "عادل ريان",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/adel-rayyan/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 49,
+  "name": "عبدالبارئ الثبيتي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdulbari-thubaiti/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 5,
+  "name": "أحمد بن علي العجمي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/ahmad-ajmi/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 50,
+  "name": "عبدالبارئ محمد",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdulbari-muhammad/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 51,
+  "name": "عبدالباسط عبدالصمد",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r3/",
+    "surahs": 114
+   },
+   {
+    "name": "ورش عن نافع - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r2/",
+    "surahs": 114
+   },
+   {
+    "name": "حفص عن عاصم - المصحف المجود",
+    "server": "https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 54,
+  "name": "عبدالرحمن السديس",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdulrahman-sudais/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 55,
+  "name": "عبدالعزيز الأحمد",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdulaziz-ahmad/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 56,
+  "name": "عبدالعزيز الزهراني",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdulaziz-zahrani/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 58,
+  "name": "عبدالله البعيجان",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdullah-buaijan/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 59,
+  "name": "عبدالله المطرود",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdullah-matrood/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 6,
+  "name": "أحمد الحواشي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/ahmad-hawashi/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 60,
+  "name": "عبدالله بصفر",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdullah-basfar/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 61,
+  "name": "عبدالله خياط",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdullah-khayyat/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 62,
+  "name": "عبدالله عواد الجهني",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdullah-juhani/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 63,
+  "name": "عبدالله غيلان",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdullah-ghailan/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 64,
+  "name": "عبدالرشيد صوفي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdulrasheed-sufi/r3/",
+    "surahs": 114
+   },
+   {
+    "name": "السوسي عن أبي عمرو - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdulrasheed-sufi/r2/",
+    "surahs": 114
+   },
+   {
+    "name": "خلف عن حمزة - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdulrasheed-sufi/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 66,
+  "name": "عبدالمحسن الحارثي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdulmohsen-harthi/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 67,
+  "name": "عبدالمحسن القاسم",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdulmohsen-qasim/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 69,
+  "name": "عبدالمحسن العبيكان",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdulmohsen-obaikan/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 70,
+  "name": "عبدالهادي أحمد كناكري",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdulhadi-kanakeri/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 71,
+  "name": "عبدالودود حنيف",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdulwadood-haneef/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 72,
+  "name": "عبدالولي الأركاني",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdulwali-arkani/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 74,
+  "name": "علي بن عبدالرحمن الحذيفي",
+  "moshaf": [
+   {
+    "name": "شعبة  عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/ali-hudhaifi/r3/",
+    "surahs": 114
+   },
+   {
+    "name": "قالون عن نافع - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/ali-hudhaifi/r2/",
+    "surahs": 114
+   },
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/ali-hudhaifi/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 76,
+  "name": "علي جابر",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/ali-jaber/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 77,
+  "name": "علي حجاج السويسي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/ali-souissi/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 78,
+  "name": "عماد زهير حافظ",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/imad-hafez/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 79,
+  "name": "عبدالعزيز التركي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdulaziz-turki/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 8,
+  "name": "أحمد صابر",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/ahmad-saber/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 80,
+  "name": "عمر القزابري",
+  "moshaf": [
+   {
+    "name": "ورش عن نافع - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/omar-kazabri/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 81,
+  "name": "فارس عباد",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/fares-abbad/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 86,
+  "name": "ناصر القطامي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/nasser-qatami/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 87,
+  "name": "نبيل الرفاعي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/nabil-rifai/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 88,
+  "name": "نعمة الحسان",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/neama-hassan/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 89,
+  "name": "هاني الرفاعي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/hani-rifai/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 9,
+  "name": "أحمد نعينع",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/ahmad-naina/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 91,
+  "name": "وليد النائحي",
+  "moshaf": [
+   {
+    "name": "قالون عن نافع من طريق أبي نشيط - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/waleed-naehi/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 92,
+  "name": "ياسر الدوسري",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/yasser-dosari/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 93,
+  "name": "ياسر القرشي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/yasser-qurashi/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 95,
+  "name": "ياسر المزروعي ",
+  "moshaf": [
+   {
+    "name": "قراءة يعقوب الحضرمي بروايتي رويس وروح - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/yasser-mazrouei/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 96,
+  "name": "يحيى حوا",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/yahya-hawwa/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 97,
+  "name": "يوسف الشويعي",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/yousef-shoaey/r1/",
+    "surahs": 114
+   }
+  ]
+ },
+ {
+  "id": 98,
+  "name": "عبدالله عبدل",
+  "moshaf": [
+   {
+    "name": "حفص عن عاصم - مرتل",
+    "server": "https://cdn.mp3quran.net/audio/abdullah-abdal/r1/",
+    "surahs": 114
+   }
+  ]
+ }
+]
