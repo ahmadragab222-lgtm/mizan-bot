@@ -436,52 +436,8 @@ def fb_title(url):
     return None, ''
 
 
-def find_full_episode(chat_id, title, channel, own_dur, own_id=None):
-    """يدور على الحلقة الكاملة لنفس الدرس: نفس القناة + نفس العنوان + الأطول."""
-    core = re.sub(r'^[\d\s\-\|.]+', '', title or '').strip() or title
-    q = (core + ' ' + channel).strip() if channel else core
-    cands = yt_search(q, 15)
-    core_words = _words(core)
-    ch_norm = _norm(channel)
-    ch_words = _words(channel)
-    scored = []
-    own_from_search = 0
-    for c in cands:
-        if own_id and c['id'] == own_id:
-            own_from_search = _secs(c['dur'])
-            continue
-        qn, cn = _nums(title), _nums(c['title'])
-        if qn and cn and not (qn & cn):
-            continue
-        # عنوان قصير (كلمة أو كلمتين): لازم الكلمة تكون موجودة في عنوان المرشح
-        if len(core_words) <= 2 and core_words and not (core_words & _words(c['title'])):
-            continue
-        cch = _words(c.get('channel', ''))
-        ch_sim = (len(ch_words & cch) / float(len(ch_words))) if ch_words else 0.0
-        same_ch = ch_sim >= 0.5
-        if len(core_words) <= 2:
-            # عنوان قصير: لازم كلمة العنوان تكون جوه عنوان المرشح + تشابه في القناة
-            sim = 0.8 if (core_words and core_words <= _words(c['title']) and ch_sim >= 0.3) else 0.0
-        else:
-            sim = _sim(title, c['title'])
-        score = sim + (0.35 if same_ch else 0.0)
-        scored.append({'sim': sim, 'same_ch': same_ch, 'dur': _secs(c['dur']), 'c': c})
-    scored.sort(key=lambda x: (x['score'] if 'score' in x else x['sim'] + (0.35 if x['same_ch'] else 0), x['dur']), reverse=True)
-    for x in scored:
-        x['score'] = x['sim'] + (0.35 if x['same_ch'] else 0.0)
-    own_dur = own_dur or own_from_search
-    good = [x for x in scored if x['score'] >= 0.45 and x['sim'] >= 0.3]
-    good.sort(key=lambda x: (x['dur'] * (0.4 + x['score'])), reverse=True)
-    alts = [x['c'] for x in good[:3]]
-    if not good:
-        return None, [x['c'] for x in scored[:3]]
-    best = good[0]
-    # لو اللي اتبعت طويل (>20 دقيقة) ومفيش بديل أطول بكتير على نفس القناة → يبقى هو الكامل
-    if own_dur >= 1200 and best['dur'] <= own_dur * 1.25:
-        return {'already': True, 'c': None}, alts
-    if own_dur and best['dur'] and own_dur >= best['dur'] * 0.85:
-        return {'already': True, 'c': None}, alts
-    return {'already': False, 'c': best['c'], 'dur': best['dur'], 'sim': best['score']}, alts
+GENERIC_WORDS = ['tiktok', 'make your day', 'instagram', 'facebook', 'استكشاف', 'رائجة',
+                 'log in', 'تسجيل الدخول', 'watch videos', 'discover', 'original sound', 'الصوت الأصلي']
 
 
 def _clean_title(t):
@@ -492,10 +448,6 @@ def _clean_title(t):
                  '- YouTube', '| YouTube', 'على TikTok', 'TikTok']:
         t = t.replace(junk, '')
     return re.sub(r'\s+', ' ', t).strip(' |-–•')
-
-
-GENERIC_WORDS = ['tiktok', 'make your day', 'instagram', 'facebook', 'استكشاف', 'رائجة',
-                 'log in', 'تسجيل الدخول', 'watch videos', 'discover', 'original sound', 'الصوت الأصلي']
 
 
 def _platform(url):
@@ -512,7 +464,6 @@ def _platform(url):
 
 
 def _generic_meta(t):
-    """زي _generic بس من غير شرط عدد الكلمات (عناوين yt-dlp ممكن تكون كلمة واحدة)."""
     if not t:
         return True
     low = t.lower()
@@ -522,15 +473,12 @@ def _generic_meta(t):
 def _generic(t):
     if not t:
         return True
-    low = t.lower()
-    for bad in GENERIC_WORDS:
-        if bad in low:
-            return True
+    if _generic_meta(t):
+        return True
     return len(_words(t)) < 3
 
 
 def page_title(url):
-    """عنوان الصفحة من og:title أو <title>."""
     try:
         html = http_get(url, 25)
     except Exception:
@@ -564,6 +512,63 @@ def instagram_title(url):
     return '', ''
 
 
+def find_full_episode(chat_id, title, channel, own_dur, own_id=None, desc=''):
+    """يدور على نفس الدرس بالظبط: نفس الشيخ + عنوان مطابق. مش بيجزم لو مش متأكد."""
+    core = re.sub(r'^[\d\s\-\|.]+', '', title or '').strip() or title
+    q = (core + ' ' + channel).strip() if channel else core
+    cands = yt_search(q, 15)
+    if desc:
+        cands += yt_search((core + ' ' + desc[:80] + ' ' + channel).strip(), 8)
+    core_words = _words(core)
+    ch_words = _words(channel)
+    seen = set()
+    scored = []
+    for c in cands:
+        if c['id'] in seen:
+            continue
+        seen.add(c['id'])
+        if own_id and c['id'] == own_id:
+            continue
+        qn, cn = _nums(title), _nums(c['title'])
+        if qn and cn and not (qn & cn):
+            continue
+        cand_words = _words(c['title'])
+        cch = _words(c.get('channel', ''))
+        ch_sim = (len(ch_words & cch) / float(len(ch_words))) if ch_words else 0.0
+        shared = core_words & cand_words
+        exact_phrase = bool(core) and (_norm(core) in _norm(c['title']))
+        # شرط أساسي: المتحدث نفسه (أو العنوان كامل حرفيًا)
+        if not (ch_sim >= 0.5 or exact_phrase):
+            continue
+        # وشرط تاني: الدرس نفسه — كلمتين مميزتين على الأقل، أو العنوان كامل
+        if len(core_words) >= 2:
+            if len(shared) < 2 and not exact_phrase:
+                continue
+            sim = len(shared) / float(len(core_words | cand_words) or 1)
+            if sim < 0.25 and not exact_phrase:
+                continue
+            sim = max(sim, 0.6 if exact_phrase else sim)
+        else:
+            # عنوان كلمة واحدة: منجزمش غير لو العنوان نفسه هو نفسه
+            if _norm(core) != _norm(c['title']):
+                continue
+            sim = 0.9
+        scored.append({'sim': sim, 'ch_sim': ch_sim, 'dur': _secs(c['dur']), 'c': c})
+    if not scored:
+        if own_dur and own_dur >= 900:
+            return {'already': True, 'c': None}, []
+        return None, []
+    scored.sort(key=lambda x: (x['dur'] * (0.4 + x['sim']), x['ch_sim']), reverse=True)
+    best = scored[0]
+    alts = [x['c'] for x in scored[1:4]]
+    own_dur = own_dur or 0
+    if own_dur >= 900 and best['dur'] <= own_dur * 1.25:
+        return {'already': True, 'c': None}, alts
+    if own_dur and best['dur'] and own_dur >= best['dur'] * 0.85:
+        return {'already': True, 'c': None}, alts
+    return {'already': False, 'c': best['c'], 'dur': best['dur'], 'sim': best['sim']}, alts
+
+
 def ytdlp_meta(url):
     """يجرّب يستخرج العنوان من الموقع بـ yt-dlp (لو متاح)."""
     try:
@@ -582,13 +587,15 @@ def ytdlp_meta(url):
         if not title:
             title = desc
         up = d.get('uploader') or d.get('channel') or ''
+        full_desc = re.sub(r'\s+', ' ', (d.get('description') or '')).strip()[:300]
+        dur = int(d.get('duration') or 0)
         # نشيل اسم القناة من العنوان لو مكرر
         if up:
             for variant in {up, up.replace('الشيخ ', ''), up.replace('د. ', ''), up.replace('د ', '')}:
                 if variant and variant in title:
                     title = title.replace(variant, ' ')
         title = re.sub(r'\s*[|\-–]\s*$', '', re.sub(r'\s+', ' ', title)).strip(' |-–')
-        return {'title': title, 'uploader': up} if title else None
+        return {'title': title, 'uploader': up, 'desc': full_desc, 'dur': dur} if title else None
     except Exception:
         return None
 
@@ -598,7 +605,7 @@ def handle_link(chat_id, text):
     url = text.strip()
     low = url.lower()
     is_yt = 'youtu' in low
-    title, channel, own_dur, own_id = '', '', 0, None
+    title, channel, own_dur, own_id, desc = '', '', 0, None, ''
 
     if is_yt:
         vid, _plid = yt_ids(url)
@@ -631,27 +638,32 @@ def handle_link(chat_id, text):
             if meta and not _generic_meta(meta['title']):
                 title = meta['title']
                 channel = meta.get('uploader', '')
+                desc = meta.get('desc', '')
+                own_dur = meta.get('dur', 0)
             else:
                 send(chat_id, 'لينك %s ده مش قادر أقراه (بيحتاج تسجيل دخول أو الفيديو مش عام).\nابعتلي اسم الدرس أو اسم الشيخ وأنا أدوّرلك على الحلقة الكاملة.' % _platform(url),
                      kb([[btn('🔊 الدروس والخُطب', 'l:list')], [btn('🏠 القائمة', 'menu')]]))
                 return
         send(chat_id, '⏳ بدوّر على الحلقة الكاملة...')
 
-    res, alts = find_full_episode(chat_id, title, channel, own_dur, own_id)
+    res, alts = find_full_episode(chat_id, title, channel, own_dur, own_id, desc)
     head = '🎬 الدرس: %s' % title[:90]
     if channel:
         head += '\nالقناة: %s' % channel
 
     if res is None:
-        lines = [head, '', 'ملقتش نسخة كاملة متأكد منها لنفس الدرس.']
+        if own_id:
+            lines = [head, '', 'ملقتش نسخة تانية أطول لنفس الدرس. ده الفيديو اللي بعتّه:',
+                     'https://youtu.be/%s' % own_id]
+        else:
+            lines = [head, '', 'ملقتش نسخة كاملة لنفس الدرس — مش هبعتلك فيديو تاني وأقولك هو.',
+                     'ده اللينك اللي بعتّه زي ما هو:\n%s' % url]
         if alts:
-            lines.append('أقرب حاجات لقيتها (مش متأكد إنها هي):')
+            lines.append('\nفيديوهات تانية لنفس الشيخ (مش نفس الدرس):')
             for a in alts[:3]:
                 lines.append('• %s (%s)\nhttps://youtu.be/%s' % (a['title'][:55], a['dur'], a['id']))
-        elif own_id:
-            lines.append('ده اللينك اللي بعتّه:\nhttps://youtu.be/%s' % own_id)
         else:
-            lines.append('ابعتلي اسم الدرس أو اسم الشيخ وأنا أدوّرلك.')
+            lines.append('لو تعرف اسم الدرس أو السلسلة ابعتهولي وأنا أدوّرلك.')
         send(chat_id, '\n'.join(lines), kb([[btn('🔊 الدروس والخُطب', 'l:list')], [btn('🏠 القائمة', 'menu')]]))
         return
 
