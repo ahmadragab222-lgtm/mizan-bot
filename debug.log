@@ -13,3 +13,4 @@
 17:50:47 link https://www.facebook.com/share/v/1Cd5UAr8sc/
 17:50:49 meta title='تتمنى دخول النار لتلتقي بأبي لهب وسجاح & طلبت المد' dur=608
 17:50:54 sendVideo ok=True 
+17:59:20 api error getUpdates Conflict: terminated by other getUpdates request; make sure that only one bot instance is running
