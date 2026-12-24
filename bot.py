@@ -1053,6 +1053,8 @@ def handle_link(chat_id, text):
                  kb_main)
             return
 
+    if _junk_title(title) or _generic_meta(title):
+        title = channel or 'فيديو'
     head = '🎬 %s' % title[:120]
     if channel:
         head += '\nالقناة: %s' % channel
@@ -1075,44 +1077,14 @@ def handle_link(chat_id, text):
 
     dlog('meta title=%r dur=%s' % (title[:50], dur))
     path = dl_video(url)
-    lesson, why = None, ''
-    if path:
-        try:
-            lesson, why = fq_match(meta or {}, path)
-        except Exception as e:
-            lesson, why = None, str(e)[:80]
-        dlog('fq_match -> %s (%s)' % ((lesson or {}).get('id'), why))
-    if (lesson or {}).get('heard') and _junk_title(title):
-        title = lesson['heard']
-        head = '🎬 %s' % title[:120]
-        if channel:
-            head += '\nالقناة: %s' % channel
-        if dur:
-            head += '\nالطول: %s' % _fmt(dur)
-        dlog('title from transcript: %r' % title[:60])
     ok = send_video_path(chat_id, path, head, kb_main) if path else False
-    if lesson and lesson.get('id'):
-        send(chat_id, '\n'.join(['📚 الدرس الكامل: %s' % (lesson['title'] or '')[:90],
-                                 'الشيخ: %s' % lesson['speaker'],
-                                 'من الدقيقة %s' % _fmt(lesson['ts']),
-                                 lesson['url']]), kb_main)
-        if lesson.get('audio'):
-            send_audio_url(chat_id, lesson['audio'], 'صوت الدرس: %s' % (lesson['title'] or '')[:80])
-    matched = bool((lesson or {}).get('id'))
     if ok:
         if start_sec:
             link = url if re.search(r'[?&#](?:t|start)=', url) else '%s%st=%d' % (
                 url, '&' if '?' in url else '?', start_sec)
             send(chat_id, 'نفس اللحظة اللي في اللينك (%s):\n%s' % (_fmt(start_sec), link), kb_main)
-        if not matched:
-            send(chat_id, 'مفيش تطابق — ملقيتش الدرس الكامل بتاع المقطع ده في فقيه.\nالمقطع نفسه فوق 👆', kb_main)
         return
-    lines = [head, '', 'مقدرتش أرفع الفيديو جوه تليجرام (حجمه أكبر من الحد أو الموقع رافض التحميل).',
-             'ده اللينك:', url]
-    send(chat_id, '\n'.join(lines), kb_main)
-    if not matched:
-        send(chat_id, 'مفيش تطابق — ملقيتش الدرس الكامل بتاع المقطع ده في فقيه.', kb_main)
-
+    send(chat_id, 'مقدرتش أنزّل الفيديو ده (اللينك مش مقروء أو حجمه أكبر من الحد).', kb_main)
 
 def _fmt(sec):
     sec = int(sec or 0)
