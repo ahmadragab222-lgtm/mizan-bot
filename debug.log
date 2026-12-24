@@ -57,3 +57,4 @@
 21:56:00 start main
 21:56:00 polling
 21:57:29 api error getUpdates Conflict: terminated by other getUpdates request; make sure that only one bot instance is running
+21:59:20 api error getUpdates Conflict: terminated by other getUpdates request; make sure that only one bot instance is running
