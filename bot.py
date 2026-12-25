@@ -2123,6 +2123,11 @@ def main():
             r = api('getUpdates', offset=offset, timeout=50, allowed_updates=['message', 'callback_query'])
             if _tick <= 3:
                 dlog('poll %d -> ok=%s n=%s %s' % (_tick, r.get('ok'), len(r.get('result') or []), (r.get('description') or '')[:40]))
+            if r.get('ok'):
+                _now = time.time()
+                if _now - globals().get('_last_hb', 0) >= 60:
+                    globals()['_last_hb'] = _now
+                    dlog('poll ok')
             if not r.get('ok'):
                 time.sleep(3)
                 continue
