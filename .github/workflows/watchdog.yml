@@ -1,83 +1,17 @@
 name: watchdog
 on:
-  schedule:
-    - cron: '*/10 * * * *'
   workflow_dispatch: {}
 
 permissions:
-  actions: write
+  actions: read
   contents: read
 
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 3
     steps:
-      - name: restart the bot when its polls go stale
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPO: ${{ github.repository }}
+      - name: disabled
         run: |
-          python3 - <<'EOF'
-          import json, os, time, urllib.request, urllib.error
-          from datetime import datetime, timezone
-
-          token = os.environ['GH_TOKEN']
-          repo = os.environ['REPO']
-
-          def gh(url, data=None, method=None):
-              req = urllib.request.Request(url, data=data,
-                                           method=method or ('POST' if data else 'GET'),
-                                           headers={'Authorization': 'Bearer ' + token,
-                                                    'Accept': 'application/vnd.github+json',
-                                                    'Content-Type': 'application/json',
-                                                    'User-Agent': 'watchdog'})
-              try:
-                  with urllib.request.urlopen(req, timeout=30) as r:
-                      return r.read().decode()
-              except urllib.error.HTTPError as e:
-                  return e.read().decode()
-
-          # لو البوت بقى مستضاف على Railway، الحارس ميتدخلش خالص
-          host = ''
-          try:
-              host = json.loads(gh('https://api.github.com/repos/%s/actions/variables/HOST' % repo)).get('value', '')
-          except Exception:
-              host = ''
-          print('HOST =', host)
-          if host == 'railway':
-              print('hosted on railway - watchdog does nothing')
-              raise SystemExit(0)
-
-          # آخر كوميت على debug.log = آخر وقت البوت سجّل فيه poll ناجح
-          raw = gh('https://api.github.com/repos/%s/commits?path=debug.log&per_page=1' % repo)
-          try:
-              date = json.loads(raw)[0]['commit']['committer']['date']
-          except Exception:
-              print('cannot read debug.log commits:', raw[:200])
-              raise SystemExit(1)
-          last = datetime.strptime(date, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=timezone.utc)
-          age = (datetime.now(timezone.utc) - last).total_seconds() / 60.0
-          print('last debug.log commit:', date, 'age_min=%.1f' % age)
-
-          if age < 12:
-              print('fresh: the bot polled recently, nothing to do')
-              raise SystemExit(0)
-
-          print('STALE: no successful poll for %.1f minutes -> restarting' % age)
-
-          runs = json.loads(gh('https://api.github.com/repos/%s/actions/runs?per_page=10' % repo))
-          active = [r['id'] for r in runs.get('workflow_runs', [])
-                    if r.get('path') == '.github/workflows/bot.yml'
-                    and r.get('status') in ('in_progress', 'queued', 'pending')]
-          print('active bot runs:', active)
-          for rid in active:
-              print('cancel', rid, gh('https://api.github.com/repos/%s/actions/runs/%s/cancel' % (repo, rid),
-                                      data=b'{}', method='POST')[:60])
-          if active:
-              time.sleep(20)
-
-          print(gh('https://api.github.com/repos/%s/actions/workflows/bot.yml/dispatches' % repo,
-                   data=json.dumps({'ref': 'main'}).encode())[:200])
-          print('dispatched new bot run')
-          EOF
+          echo "The bot is hosted on Railway (always-on). The GitHub watchdog is disabled so it can never start a second poller."
+          echo "Health is checked from the Telegram side instead: a getUpdates call returning 409 means a live instance is polling."
