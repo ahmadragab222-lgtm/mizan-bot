@@ -38,6 +38,17 @@ jobs:
               except urllib.error.HTTPError as e:
                   return e.read().decode()
 
+          # لو البوت بقى مستضاف على Railway، الحارس ميتدخلش خالص
+          host = ''
+          try:
+              host = json.loads(gh('https://api.github.com/repos/%s/actions/variables/HOST' % repo)).get('value', '')
+          except Exception:
+              host = ''
+          print('HOST =', host)
+          if host == 'railway':
+              print('hosted on railway - watchdog does nothing')
+              raise SystemExit(0)
+
           # آخر كوميت على debug.log = آخر وقت البوت سجّل فيه poll ناجح
           raw = gh('https://api.github.com/repos/%s/commits?path=debug.log&per_page=1' % repo)
           try:
