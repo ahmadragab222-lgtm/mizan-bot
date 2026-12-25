@@ -1,7 +1,7 @@
 name: mizan-bot
 on:
-  schedule:
-    - cron: '0 * * * *'
+  # الجدولة اتشالت: البوت بقى بيشتغل على Railway (سيرفر ٢٤ ساعة).
+  # التشغيل اليدوي متاح للطوارئ بس، وبيتجاهل لو المتغير HOST = railway.
   workflow_dispatch:
 
 concurrency:
@@ -66,22 +66,40 @@ jobs:
         run: |
           started=$(cat /tmp/mizan_start 2>/dev/null || echo 0)
           now=$(date +%s)
-          elapsed=$((now - started))
-          echo "elapsed=$elapsed"
-          if [ "$elapsed" -lt 1800 ]; then
-            echo "short run - not chaining"
-            exit 0
-          fi
+          echo "elapsed=$((now - started))"
           python3 - <<'EOF'
-          import json, os, urllib.request
-          token = os.environ['GH_TOKEN']; repo = os.environ['REPO']
-          req = urllib.request.Request(
-              'https://api.github.com/repos/%s/actions/workflows/bot.yml/dispatches' % repo,
-              data=json.dumps({'ref': 'main'}).encode(), method='POST',
-              headers={'Authorization': 'Bearer ' + token,
-                       'Accept': 'application/vnd.github+json',
-                       'Content-Type': 'application/json',
-                       'User-Agent': 'mizan-chain'})
+          import json, os, time, urllib.request
+
+          token = os.environ['GH_TOKEN']
+          repo = os.environ['REPO']
+          api = 'https://api.github.com/repos/' + repo
+          headers = {'Authorization': 'Bearer ' + token,
+                     'Accept': 'application/vnd.github+json',
+                     'Content-Type': 'application/json',
+                     'User-Agent': 'mizan-chain'}
+
+          def get(url):
+              req = urllib.request.Request(url, headers=headers)
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as r:
+                      return json.loads(r.read().decode())
+              except Exception:
+                  return {}
+
+          host = get(api + '/actions/variables/HOST').get('value', '')
+          print('HOST =', host)
+          if host == 'railway':
+              print('hosted on railway - no github chaining')
+              raise SystemExit(0)
+
+          started = int(open('/tmp/mizan_start').read().strip() or 0) if os.path.exists('/tmp/mizan_start') else 0
+          if started and time.time() - started < 1800:
+              print('short run - not chaining')
+              raise SystemExit(0)
+
+          req = urllib.request.Request(api + '/actions/workflows/bot.yml/dispatches',
+                                       data=json.dumps({'ref': 'main'}).encode(),
+                                       method='POST', headers=headers)
           with urllib.request.urlopen(req, timeout=30) as r:
               print('chained', r.status)
           EOF
