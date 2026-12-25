@@ -130,3 +130,13 @@
 09:08:13 poll ok
 09:09:17 poll ok
 09:10:20 poll ok
+09:24:59 start main
+09:25:00 polling
+09:25:00 poll 1 offset=272718403
+09:25:00 poll 1 -> ok=True n=0 
+09:25:00 poll ok
+09:25:00 poll 2 offset=272718403
+09:25:03 poll 2 -> ok=True n=0 
+09:25:03 poll 3 offset=272718403
+09:25:04 poll 3 -> ok=True n=0 
+09:26:03 poll ok
