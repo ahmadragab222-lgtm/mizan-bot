@@ -331,3 +331,6 @@
 12:42:48 poll ok
 12:43:51 poll ok
 12:44:51 poll ok
+12:45:54 poll ok
+12:46:57 poll ok
+12:47:32 api error getUpdates Conflict: terminated by other getUpdates request; make sure that only one bot instance is running
