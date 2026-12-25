@@ -42,7 +42,34 @@ jobs:
             done ) &
           echo background-commit-started
 
+      - name: check host
+        id: host
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'EOF'
+          import json, os, urllib.request
+          token = os.environ['GH_TOKEN']
+          repo = os.environ['REPO']
+          val = ''
+          try:
+              req = urllib.request.Request(
+                  'https://api.github.com/repos/%s/actions/variables/HOST' % repo,
+                  headers={'Authorization': 'Bearer ' + token,
+                           'Accept': 'application/vnd.github+json',
+                           'User-Agent': 'host-check'})
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  val = json.loads(r.read().decode()).get('value', '')
+          except Exception:
+              val = ''
+          print('HOST =', val)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              f.write('railway=%s\n' % ('true' if val == 'railway' else 'false'))
+          EOF
+
       - name: Run bot
+        if: steps.host.outputs.railway != 'true'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           MAX_RUN_MINUTES: '345'
