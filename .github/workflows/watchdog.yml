@@ -13,18 +13,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: restart the bot only if nobody is polling telegram
+      - name: restart the bot when its polls go stale
         env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
         run: |
           python3 - <<'EOF'
           import json, os, time, urllib.request, urllib.error
+          from datetime import datetime, timezone
 
           token = os.environ['GH_TOKEN']
           repo = os.environ['REPO']
-          bot_token = os.environ['TELEGRAM_BOT_TOKEN']
 
           def gh(url, data=None, method=None):
               req = urllib.request.Request(url, data=data,
@@ -39,40 +38,35 @@ jobs:
               except urllib.error.HTTPError as e:
                   return e.read().decode()
 
-          def polling():
-              try:
-                  with urllib.request.urlopen('https://api.telegram.org/bot%s/getUpdates?timeout=0&offset=0'
-                                              % bot_token, timeout=20) as r:
-                      body = r.read().decode()
-              except urllib.error.HTTPError as e:
-                  body = e.read().decode()
-              print('telegram:', body[:120])
-              return '409' in body
+          # آخر كوميت على debug.log = آخر وقت البوت سجّل فيه poll ناجح
+          raw = gh('https://api.github.com/repos/%s/commits?path=debug.log&per_page=1' % repo)
+          try:
+              date = json.loads(raw)[0]['commit']['committer']['date']
+          except Exception:
+              print('cannot read debug.log commits:', raw[:200])
+              raise SystemExit(1)
+          last = datetime.strptime(date, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=timezone.utc)
+          age = (datetime.now(timezone.utc) - last).total_seconds() / 60.0
+          print('last debug.log commit:', date, 'age_min=%.1f' % age)
 
-          # لازم ٥ محاولات كلها تفشل قبل ما نقرر إنه واقف (الفحص الواحد ممكن ييجي في لحظة سكون)
-          misses = 0
-          for i in range(5):
-              if polling():
-                  print('alive: a bot instance holds getUpdates')
-                  raise SystemExit(0)
-              misses += 1
-              print('miss', misses)
-              time.sleep(12)
-          print('nobody polling after', misses, 'checks')
+          if age < 12:
+              print('fresh: the bot polled recently, nothing to do')
+              raise SystemExit(0)
 
-          # مفيش حد بيسحب الرسايل — لو فيه تشغيل "شغال" بس واقف، نقفله الأول
+          print('STALE: no successful poll for %.1f minutes -> restarting' % age)
+
           runs = json.loads(gh('https://api.github.com/repos/%s/actions/runs?per_page=10' % repo))
           active = [r['id'] for r in runs.get('workflow_runs', [])
                     if r.get('path') == '.github/workflows/bot.yml'
-                    and r.get('status') in ('in_progress', 'queued')]
-          print('stale bot runs:', active)
+                    and r.get('status') in ('in_progress', 'queued', 'pending')]
+          print('active bot runs:', active)
           for rid in active:
               print('cancel', rid, gh('https://api.github.com/repos/%s/actions/runs/%s/cancel' % (repo, rid),
-                                      data=b'{}', method='POST')[:80])
+                                      data=b'{}', method='POST')[:60])
           if active:
-              time.sleep(25)
+              time.sleep(20)
 
-          print('restarting bot')
           print(gh('https://api.github.com/repos/%s/actions/workflows/bot.yml/dispatches' % repo,
                    data=json.dumps({'ref': 'main'}).encode())[:200])
+          print('dispatched new bot run')
           EOF
