@@ -5,7 +5,7 @@ import json, os, re, sys, time, sqlite3, threading, urllib.request, urllib.parse
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(BASE, 'data')
-DB   = os.path.join(BASE, 'mizan.db')
+DB   = os.environ.get('MIZAN_DB') or os.path.join(BASE, 'mizan.db')
 API_BASE = os.environ.get('TELEGRAM_API_BASE', 'https://api.telegram.org')
 
 try:
